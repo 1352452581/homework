@@ -118,14 +118,32 @@ def feet_height_body(
 
 
 def foot_clearance_reward(
-    env: ManagerBasedRLEnv, asset_cfg: SceneEntityCfg, target_height: float, std: float, tanh_mult: float
+    env: ManagerBasedRLEnv,
+    asset_cfg: SceneEntityCfg,
+    sensor_cfg: SceneEntityCfg,
+    target_height: float,
+    std: float,
 ) -> torch.Tensor:
-    """Reward the swinging feet for clearing a specified height off the ground"""
+    """Reward non-contact feet for reaching a target clearance height.
+
+    The reward is evaluated only for feet that are currently in swing. This prevents
+    stance feet from contributing a clearance reward and avoids the previous
+    velocity-gated formulation, which returned its maximum value when a foot was
+    motionless at any height.
+    """
     asset: RigidObject = env.scene[asset_cfg.name]
-    foot_z_target_error = torch.square(asset.data.body_pos_w[:, asset_cfg.body_ids, 2] - target_height)
-    foot_velocity_tanh = torch.tanh(tanh_mult * torch.norm(asset.data.body_lin_vel_w[:, asset_cfg.body_ids, :2], dim=2))
-    reward = foot_z_target_error * foot_velocity_tanh
-    return torch.exp(-torch.sum(reward, dim=1) / std)
+    contact_sensor: ContactSensor = env.scene.sensors[sensor_cfg.name]
+
+    foot_height = asset.data.body_pos_w[:, asset_cfg.body_ids, 2]
+    is_contact = contact_sensor.data.current_contact_time[:, sensor_cfg.body_ids] > 0.0
+    is_swing = ~is_contact
+
+    normalized_height_error = (foot_height - target_height) / std
+    height_reward = torch.exp(-0.5 * torch.square(normalized_height_error))
+    swing_reward = height_reward * is_swing.float()
+
+    swing_count = is_swing.sum(dim=1).clamp_min(1.0)
+    return swing_reward.sum(dim=1) / swing_count
 
 
 def feet_too_near(

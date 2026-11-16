@@ -162,8 +162,8 @@ class CommandsCfg:
 
     base_velocity = mdp.UniformLevelVelocityCommandCfg(
         asset_name="robot",
-        resampling_time_range=(10.0, 10.0),
-        rel_standing_envs=0.02,
+        resampling_time_range=(5.0, 5.0),
+        rel_standing_envs=0.05,
         rel_heading_envs=1.0,
         heading_command=False,
         debug_vis=True,
@@ -309,12 +309,12 @@ class RewardsCfg:
     )
     feet_clearance = RewTerm(
         func=mdp.foot_clearance_reward,
-        weight=20.0,
+        weight=10.0,
         params={
             "std": 0.05,
-            "tanh_mult": 2.0,
-            "target_height": 0.15,
+            "target_height": 0.10,
             "asset_cfg": SceneEntityCfg("robot", body_names=".*ankle.*"),
+            "sensor_cfg": SceneEntityCfg("contact_forces", body_names=".*ankle.*"),
         },
     )
     feet_contact_forces = RewTerm(
@@ -363,6 +363,7 @@ class CurriculumCfg:
 
     terrain_levels = CurrTerm(func=mdp.terrain_levels_vel)
     lin_vel_cmd_levels = CurrTerm(mdp.lin_vel_cmd_levels)
+    ang_vel_cmd_levels = CurrTerm(mdp.ang_vel_cmd_levels)
 
 
 @configclass
