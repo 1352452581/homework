@@ -309,11 +309,24 @@ def track_lin_vel_xy_exp(
 
 
 def track_ang_vel_z_exp(
-    env: ManagerBasedRLEnv, std: float, command_name: str, asset_cfg: SceneEntityCfg = SceneEntityCfg("robot")
+    env: ManagerBasedRLEnv,
+    std: float,
+    command_name: str,
+    asset_cfg: SceneEntityCfg = SceneEntityCfg("robot"),
+    res_scale: float | None = None,
 ) -> torch.Tensor:
     """Reward tracking of angular velocity commands (yaw) using exponential kernel."""
-    # extract the used quantities (to enable type-hinting)
     asset: RigidObject = env.scene[asset_cfg.name]
-    # compute the error
-    ang_vel_error = torch.square(env.command_manager.get_command(command_name)[:, 2] - asset.data.root_ang_vel_b[:, 2])
+
+    ang_vel_error = torch.square(
+        env.command_manager.get_command(command_name)[:, 2]
+        - asset.data.root_ang_vel_b[:, 2]
+    )
+
+    if res_scale is None:
+        command_term = env.command_manager.get_term(command_name)
+        ang_vel_range = command_term.cfg.ranges.ang_vel_z
+        res_scale = max(abs(float(ang_vel_range[0])), abs(float(ang_vel_range[1])))
+
+    ang_vel_error = ang_vel_error / (res_scale**2)
     return torch.exp(-ang_vel_error / std**2)
