@@ -326,7 +326,6 @@ def track_ang_vel_z_exp(
     if res_scale is None:
         command_term = env.command_manager.get_term(command_name)
         ang_vel_range = command_term.cfg.ranges.ang_vel_z
-        res_scale = max(abs(float(ang_vel_range[0])), abs(float(ang_vel_range[1])))
-
+        res_scale = 2*max(abs(float(ang_vel_range[0])), abs(float(ang_vel_range[1])))
     ang_vel_error = ang_vel_error / (res_scale**2)
-    return torch.exp(-ang_vel_error / std**2)
+    return torch.exp(-ang_vel_error / std**2)*10
