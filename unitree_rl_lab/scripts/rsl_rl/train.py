@@ -200,7 +200,12 @@ def main(env_cfg: ManagerBasedRLEnvCfg | DirectRLEnvCfg | DirectMARLEnvCfg, agen
     )
 
     # run training
-    runner.learn(num_learning_iterations=agent_cfg.max_iterations, init_at_random_ep_len=True)
+    # Episode-based command schedules must begin with a full first segment.
+    velocity_command = getattr(getattr(env_cfg, "commands", None), "base_velocity", None)
+    runner.learn(
+        num_learning_iterations=agent_cfg.max_iterations,
+        init_at_random_ep_len=not hasattr(velocity_command, "segment_durations_s"),
+    )
 
     # close the simulator
     env.close()

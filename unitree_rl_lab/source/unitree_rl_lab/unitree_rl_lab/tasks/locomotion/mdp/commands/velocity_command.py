@@ -2,10 +2,92 @@ from __future__ import annotations
 
 from dataclasses import MISSING
 
-from isaaclab.envs.mdp import UniformVelocityCommandCfg
+import torch
+from isaaclab.envs.mdp import UniformVelocityCommand, UniformVelocityCommandCfg
 from isaaclab.utils import configclass
 
 
 @configclass
 class UniformLevelVelocityCommandCfg(UniformVelocityCommandCfg):
     limit_ranges: UniformVelocityCommandCfg.Ranges = MISSING
+
+
+class EpisodeVelocityCommand(UniformVelocityCommand):
+    """Sample commands at fixed step boundaries within each episode."""
+
+    def __init__(self, cfg: EpisodeVelocityCommandCfg, env):
+        super().__init__(cfg, env)
+        if not cfg.segment_durations_s or any(duration <= 0 for duration in cfg.segment_durations_s):
+            raise ValueError("Velocity command segments must have positive durations.")
+        duration_steps = [round(duration / env.step_dt) for duration in cfg.segment_durations_s]
+        if any(
+            steps < 1 or abs(duration - steps * env.step_dt) > 1e-6
+            for duration, steps in zip(cfg.segment_durations_s, duration_steps)
+        ) or sum(duration_steps) != env.max_episode_length:
+            raise ValueError("Velocity command segments must align with the control step and fill one episode.")
+        self._boundaries = torch.tensor(duration_steps, device=self.device).cumsum(0)
+        self._metric_scale = max(duration_steps)
+        self._sample_count = torch.zeros(self.num_envs, device=self.device)
+        # Columns are planar translation and yaw. Track active commands separately from standing.
+        self.active_steps = torch.zeros(self.num_envs, 2, device=self.device)
+        self.active_target_sum = torch.zeros_like(self.active_steps)
+        self.active_error_sum = torch.zeros_like(self.active_steps)
+
+    def reset(self, env_ids=None):
+        if env_ids is None:
+            env_ids = slice(None)
+        self._sample_count[env_ids] = 0
+        self.active_steps[env_ids] = 0
+        self.active_target_sum[env_ids] = 0
+        self.active_error_sum[env_ids] = 0
+        extras = super().reset(env_ids)
+        self._update_command()
+        return extras
+
+    def _resample(self, env_ids):
+        # CommandTerm.reset may pass a slice. Count the reset command as the first segment.
+        if isinstance(env_ids, slice):
+            env_ids = torch.arange(self.num_envs, device=self.device)[env_ids]
+        if len(env_ids):
+            self._resample_command(env_ids)
+            self.command_counter[env_ids] += 1
+
+    def compute(self, dt: float):
+        episode_steps = self._env.episode_length_buf
+        self._update_metrics()
+        # The manager has already reset any finished environments. No command is sent at t=20.
+        segment = (self.command_counter - 1).clamp(min=0, max=len(self._boundaries) - 1)
+        end_step = self._boundaries[segment]
+        switch = (episode_steps == end_step) & (segment < len(self._boundaries) - 1)
+        self._resample(switch.nonzero(as_tuple=True)[0])
+        segment = (self.command_counter - 1).clamp(min=0, max=len(self._boundaries) - 1)
+        self.time_left[:] = (self._boundaries[segment] - episode_steps).clamp_min(0) * dt
+        self._update_command()
+
+    def _update_metrics(self):
+        # Called after episode reset and before command switches. Skip just-reset states.
+        sampled = self._env.episode_length_buf > 0
+        self._sample_count += sampled
+        target_xy = self.command[:, :2].norm(dim=1)
+        target_yaw = self.command[:, 2].abs()
+        error_xy = (self.command[:, :2] - self.robot.data.root_lin_vel_b[:, :2]).norm(dim=1)
+        error_yaw = (self.command[:, 2] - self.robot.data.root_ang_vel_b[:, 2]).abs()
+        self.metrics["error_vel_xy"] += torch.where(sampled, error_xy, 0.0) / self._metric_scale
+        self.metrics["error_vel_yaw"] += torch.where(sampled, error_yaw, 0.0) / self._metric_scale
+        active_xy = sampled & (target_xy >= 0.03)
+        active_yaw = sampled & (target_yaw >= 0.03)
+        active = torch.stack((active_xy, active_yaw), dim=1)
+        targets = torch.stack((target_xy, target_yaw), dim=1)
+        errors = torch.stack((error_xy, error_yaw), dim=1)
+        self.active_steps += active
+        self.active_target_sum += torch.where(active, targets, 0.0)
+        self.active_error_sum += torch.where(active, errors, 0.0)
+
+    def mean_tracking_error(self, metric_name, env_ids):
+        return self.metrics[metric_name][env_ids] * self._metric_scale / self._sample_count[env_ids].clamp_min(1)
+
+
+@configclass
+class EpisodeVelocityCommandCfg(UniformLevelVelocityCommandCfg):
+    class_type: type = EpisodeVelocityCommand
+    segment_durations_s: tuple[float, ...] = (5.0, 5.0, 10.0)

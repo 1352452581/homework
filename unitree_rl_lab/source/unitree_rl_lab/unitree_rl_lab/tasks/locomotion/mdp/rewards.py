@@ -117,12 +117,34 @@ def feet_height_body(
     return reward
 
 
+def _ground_height_at(env: ManagerBasedRLEnv, positions: torch.Tensor, sensor_cfg: SceneEntityCfg) -> torch.Tensor:
+    """Read the ground height from the closest valid scan point to each world position."""
+    hits = env.scene[sensor_cfg.name].data.ray_hits_w
+    distances = (positions[:, :, None, :2] - hits[:, None, :, :2]).square().sum(dim=-1)
+    valid = torch.isfinite(hits).all(dim=-1)
+    nearest = distances.masked_fill(~valid[:, None, :], torch.inf).argmin(dim=-1)
+    height = hits[..., 2].gather(1, nearest)
+    return torch.where(valid.any(dim=1, keepdim=True), height, env.scene.env_origins[:, 2:3])
+
+
+def root_clearance_below_minimum(
+    env: ManagerBasedRLEnv,
+    minimum_height: float,
+    sensor_cfg: SceneEntityCfg,
+    asset_cfg: SceneEntityCfg = SceneEntityCfg("robot"),
+) -> torch.Tensor:
+    root_pos = env.scene[asset_cfg.name].data.root_pos_w
+    ground_height = _ground_height_at(env, root_pos[:, None, :], sensor_cfg).squeeze(1)
+    return root_pos[:, 2] - ground_height < minimum_height
+
+
 def foot_clearance_reward(
     env: ManagerBasedRLEnv,
     asset_cfg: SceneEntityCfg,
     sensor_cfg: SceneEntityCfg,
     target_height: float,
     std: float,
+    terrain_sensor_cfg: SceneEntityCfg | None = None,
 ) -> torch.Tensor:
     """Reward non-contact feet for reaching a target clearance height.
 
@@ -134,7 +156,10 @@ def foot_clearance_reward(
     asset: RigidObject = env.scene[asset_cfg.name]
     contact_sensor: ContactSensor = env.scene.sensors[sensor_cfg.name]
 
-    foot_height = asset.data.body_pos_w[:, asset_cfg.body_ids, 2]
+    foot_pos = asset.data.body_pos_w[:, asset_cfg.body_ids, :]
+    foot_height = foot_pos[..., 2]
+    if terrain_sensor_cfg is not None:
+        foot_height = foot_height - _ground_height_at(env, foot_pos, terrain_sensor_cfg)
     is_contact = contact_sensor.data.current_contact_time[:, sensor_cfg.body_ids] > 0.0
     is_swing = ~is_contact
 

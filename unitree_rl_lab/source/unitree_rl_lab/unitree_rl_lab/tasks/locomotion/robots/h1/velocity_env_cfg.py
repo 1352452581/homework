@@ -21,7 +21,8 @@ from isaaclab.utils.noise import AdditiveUniformNoiseCfg as Unoise
 from unitree_rl_lab.assets.robots.unitree import UNITREE_H1_CFG as ROBOT_CFG
 from unitree_rl_lab.tasks.locomotion import mdp
 
-COBBLESTONE_ROAD_CFG = terrain_gen.TerrainGeneratorCfg(
+H1_TERRAIN_CFG = terrain_gen.TerrainGeneratorCfg(
+    seed=42,
     size=(8.0, 8.0),
     border_width=20.0,
     num_rows=9,
@@ -32,7 +33,14 @@ COBBLESTONE_ROAD_CFG = terrain_gen.TerrainGeneratorCfg(
     difficulty_range=(0.0, 1.0),
     use_cache=False,
     sub_terrains={
-        "flat": terrain_gen.MeshPlaneTerrainCfg(proportion=0.5),
+        "flat": terrain_gen.MeshPlaneTerrainCfg(proportion=0.30),
+        "slope": terrain_gen.HfPyramidSlopedTerrainCfg(
+            proportion=0.35, slope_range=(0.0, 0.15), platform_width=1.4
+        ),
+        "inverted_slope": terrain_gen.HfInvertedPyramidSlopedTerrainCfg(
+            proportion=0.20, slope_range=(0.0, 0.15), platform_width=1.4
+        ),
+        "waves": terrain_gen.HfWaveTerrainCfg(proportion=0.15, amplitude_range=(0.0, 0.06), num_waves=3),
     },
 )
 
@@ -45,8 +53,8 @@ class RobotSceneCfg(InteractiveSceneCfg):
     terrain = TerrainImporterCfg(
         prim_path="/World/ground",
         terrain_type="generator",  # "plane", "generator"
-        terrain_generator=COBBLESTONE_ROAD_CFG,  # None, ROUGH_TERRAINS_CFG
-        max_init_terrain_level=COBBLESTONE_ROAD_CFG.num_rows - 1,
+        terrain_generator=H1_TERRAIN_CFG,
+        max_init_terrain_level=0,
         collision_group=-1,
         physics_material=sim_utils.RigidBodyMaterialCfg(
             friction_combine_mode="multiply",
@@ -160,9 +168,10 @@ class EventCfg:
 class CommandsCfg:
     """Command specifications for the MDP."""
 
-    base_velocity = mdp.UniformLevelVelocityCommandCfg(
+    base_velocity = mdp.EpisodeVelocityCommandCfg(
         asset_name="robot",
-        resampling_time_range=(5.0, 5.0),
+        resampling_time_range=(5.0, 10.0),
+        segment_durations_s=(5.0, 5.0, 10.0),
         rel_standing_envs=0.05,
         rel_heading_envs=1.0,
         heading_command=False,
@@ -286,7 +295,11 @@ class RewardsCfg:
 
     # -- robot
     flat_orientation_l2 = RewTerm(func=mdp.flat_orientation_l2, weight=-1.0)
-    base_height = RewTerm(func=mdp.base_height_l2, weight=-10, params={"target_height": 0.9})
+    base_height = RewTerm(
+        func=mdp.base_height_l2,
+        weight=-10,
+        params={"target_height": 0.9, "sensor_cfg": SceneEntityCfg("height_scanner")},
+    )
 
     # -- feet
     gait = RewTerm(
@@ -315,6 +328,7 @@ class RewardsCfg:
             "target_height": 0.10,
             "asset_cfg": SceneEntityCfg("robot", body_names=".*ankle.*"),
             "sensor_cfg": SceneEntityCfg("contact_forces", body_names=".*ankle.*"),
+            "terrain_sensor_cfg": SceneEntityCfg("height_scanner"),
         },
     )
     feet_contact_forces = RewTerm(
@@ -342,7 +356,10 @@ class TerminationsCfg:
     """Termination terms for the MDP."""
 
     time_out = DoneTerm(func=mdp.time_out, time_out=True)
-    base_height = DoneTerm(func=mdp.root_height_below_minimum, params={"minimum_height": 0.3})
+    base_height = DoneTerm(
+        func=mdp.root_clearance_below_minimum,
+        params={"minimum_height": 0.3, "sensor_cfg": SceneEntityCfg("height_scanner")},
+    )
     base_contact = DoneTerm(
         func=mdp.illegal_contact,
         params={
@@ -361,7 +378,7 @@ class TerminationsCfg:
 class CurriculumCfg:
     """Curriculum terms for the MDP."""
 
-    terrain_levels = CurrTerm(func=mdp.terrain_levels_vel)
+    terrain_levels = CurrTerm(func=mdp.terrain_levels_tracking)
     lin_vel_cmd_levels = CurrTerm(mdp.lin_vel_cmd_levels)
     ang_vel_cmd_levels = CurrTerm(mdp.ang_vel_cmd_levels)
 

@@ -68,7 +68,7 @@ def get_command_curriculum_state(env: ManagerBasedRLEnv) -> dict:
     }
 
 
-def set_command_curriculum_state(env: ManagerBasedRLEnv, saved_state: dict) -> None:
+def set_command_curriculum_state(env: ManagerBasedRLEnv, saved_state: dict, *, resample: bool = True) -> None:
     """Restore command ranges and counters before resumed learning starts."""
     state = _get_state(env)
     command_term = env.command_manager.get_term("base_velocity")
@@ -90,8 +90,9 @@ def set_command_curriculum_state(env: ManagerBasedRLEnv, saved_state: dict) -> N
     # The environment performs an initial reset before the runner loads the
     # checkpoint. Resample immediately so the first resumed commands use the
     # restored ranges instead of the configuration defaults.
-    all_env_ids = torch.arange(env.num_envs, device=env.device)
-    command_term._resample(all_env_ids)
+    if resample:
+        all_env_ids = torch.arange(env.num_envs, device=env.device)
+        command_term._resample(all_env_ids)
 
     state["lin_update_count"] = int(saved_state.get("lin_update_count", state["lin_update_count"]))
     state["ang_update_count"] = int(saved_state.get("ang_update_count", state["ang_update_count"]))
@@ -145,8 +146,11 @@ def _update_axis(
         reward_sum = env.reward_manager._episode_sums[reward_term_name][ids]
         episode_reward = reward_sum / env.max_episode_length_s
 
-        command_count = command_term.command_counter[ids].to(dtype=torch.float32).clamp_min(1.0)
-        tracking_error = command_term.metrics[metric_name][ids] / command_count
+        if hasattr(command_term, "mean_tracking_error"):
+            tracking_error = command_term.mean_tracking_error(metric_name, ids)
+        else:
+            command_count = command_term.command_counter[ids].to(dtype=torch.float32).clamp_min(1.0)
+            tracking_error = command_term.metrics[metric_name][ids] / command_count
         fall_rate = env.termination_manager.terminated[ids].to(dtype=torch.float32)
 
         stats["episodes"] += float(ids.numel())
@@ -225,3 +229,22 @@ def ang_vel_cmd_levels(
         range_names=("ang_vel_z",),
         error_threshold=_ANG_VEL_ERROR_THRESHOLD,
     )
+
+
+def terrain_levels_tracking(env: ManagerBasedRLEnv, env_ids: Sequence[int] | slice) -> torch.Tensor:
+    """Change terrain after an episode based on tracking each active command."""
+    terrain = env.scene.terrain
+    ids = _as_env_ids(env, env_ids)
+    # Manager resets at startup and after checkpoint restoration are not completed episodes.
+    if env.common_step_counter > 0 and ids.numel() > 0:
+        command = env.command_manager.get_term("base_velocity")
+        active = command.active_steps[ids] >= round(2.0 / env.step_dt)
+        error = command.active_error_sum[ids] / command.active_target_sum[ids].clamp_min(1e-6)
+        terminated = env.termination_manager.terminated[ids]
+        timed_out = env.termination_manager.time_outs[ids]
+        good = active.any(dim=1) & ((error <= 0.7) | ~active).all(dim=1)
+        poor = ((error > 1.1) & active).any(dim=1)
+        move_up = timed_out & ~terminated & good
+        move_down = terminated | (timed_out & poor)
+        terrain.update_env_origins(ids, move_up, move_down)
+    return terrain.terrain_levels.float().mean()
