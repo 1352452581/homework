@@ -10,9 +10,30 @@ except ImportError:
 from isaaclab.assets import Articulation, RigidObject
 from isaaclab.managers import SceneEntityCfg
 from isaaclab.sensors import ContactSensor
+from isaaclab.utils.math import yaw_quat
 
 if TYPE_CHECKING:
     from isaaclab.envs import ManagerBasedRLEnv
+
+
+def track_lin_vel_xy_yaw_frame_dynamic_std_exp(
+    env: ManagerBasedRLEnv,
+    command_name: str,
+    std: float,
+    high_speed_std: float,
+    asset_cfg: SceneEntityCfg = SceneEntityCfg("robot"),
+) -> torch.Tensor:
+    """Tighten XY tracking tolerance linearly from 0.2 to 0.5 m/s."""
+    asset: RigidObject = env.scene[asset_cfg.name]
+    target_xy = env.command_manager.get_command(command_name)[:, :2]
+    target_speed = torch.linalg.vector_norm(target_xy, dim=1)
+    speed_fraction = ((target_speed - 0.2) / (0.5 - 0.2)).clamp(0.0, 1.0)
+    dynamic_std = std + speed_fraction * (high_speed_std - std)
+
+    velocity_yaw = quat_apply_inverse(yaw_quat(asset.data.root_quat_w), asset.data.root_lin_vel_w[:, :3])
+    error_sq = (target_xy - velocity_yaw[:, :2]).square().sum(dim=1)
+    return torch.exp(-error_sq / dynamic_std.square())
+
 
 """
 Joint penalties.
