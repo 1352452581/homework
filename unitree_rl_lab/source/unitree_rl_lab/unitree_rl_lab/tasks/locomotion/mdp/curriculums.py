@@ -168,12 +168,11 @@ def _update_axis(
         stats["last_tracking_error"] = mean_error
         stats["last_fall_rate"] = mean_fall_rate
 
-        reward_weight = float(env.reward_manager.get_term_cfg(reward_term_name).weight)
-        ready = (
-            mean_reward > reward_weight * _TRACKING_REWARD_RATIO
-            and mean_error < error_threshold
-            and mean_fall_rate < _FALL_RATE_THRESHOLD
-        )
+        ready = mean_error < error_threshold and mean_fall_rate < _FALL_RATE_THRESHOLD
+        # Linear tracking uses a command-dependent std, so its reward is logged only.
+        if ready and axis == "ang":
+            reward_weight = float(env.reward_manager.get_term_cfg(reward_term_name).weight)
+            ready = mean_reward > reward_weight * _TRACKING_REWARD_RATIO
 
         if ready:
             command_term = env.command_manager.get_term("base_velocity")
@@ -238,12 +237,19 @@ def terrain_levels_tracking(env: ManagerBasedRLEnv, env_ids: Sequence[int] | sli
     # Manager resets at startup and after checkpoint restoration are not completed episodes.
     if env.common_step_counter > 0 and ids.numel() > 0:
         command = env.command_manager.get_term("base_velocity")
-        active = command.active_steps[ids] >= round(2.0 / env.step_dt)
-        error = command.active_error_sum[ids] / command.active_target_sum[ids].clamp_min(1e-6)
+        active_steps = command.active_steps[ids]
+        active = active_steps >= round(2.0 / env.step_dt)
+        error_sum = command.active_error_sum[ids]
+        target_sum = command.active_target_sum[ids]
+        good_limit = 0.7 * target_sum
+        poor_limit = 1.1 * target_sum
+        # Convert the yaw tolerance floors in rad/s to cumulative error limits.
+        good_limit[:, 1] = torch.maximum(good_limit[:, 1], 0.25 * active_steps[:, 1])
+        poor_limit[:, 1] = torch.maximum(poor_limit[:, 1], 0.35 * active_steps[:, 1])
         terminated = env.termination_manager.terminated[ids]
         timed_out = env.termination_manager.time_outs[ids]
-        good = active.any(dim=1) & ((error <= 0.7) | ~active).all(dim=1)
-        poor = ((error > 1.1) & active).any(dim=1)
+        good = active.any(dim=1) & ((error_sum <= good_limit) | ~active).all(dim=1)
+        poor = ((error_sum > poor_limit) & active).any(dim=1)
         move_up = timed_out & ~terminated & good
         move_down = terminated | (timed_out & poor)
         terrain.update_env_origins(ids, move_up, move_down)
