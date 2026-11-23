@@ -6,13 +6,16 @@ import torch
 from rsl_rl.runners import OnPolicyRunner
 
 from unitree_rl_lab.tasks.locomotion.mdp.curriculums import (
+    active_command_curriculum_axes,
+    command_curriculum_log,
     get_command_curriculum_state,
     set_command_curriculum_state,
+    terrain_levels_tracking,
 )
 
 
 class CurriculumOnPolicyRunner(OnPolicyRunner):
-    """Persist velocity ranges and H1 terrain assignments with checkpoints."""
+    """Persist velocity ranges and curriculum terrain assignments with checkpoints."""
 
     def _get_manager_env(self):
         return self.env.unwrapped
@@ -24,15 +27,45 @@ class CurriculumOnPolicyRunner(OnPolicyRunner):
         return None
 
     def _terrain_importer(self):
-        if hasattr(getattr(self._velocity_command(), "cfg", None), "segment_durations_s"):
-            terrain = self._get_manager_env().scene.terrain
+        env = self._get_manager_env()
+        term = getattr(getattr(env.cfg, "curriculum", None), "terrain_levels", None)
+        if getattr(term, "func", None) is terrain_levels_tracking:
+            terrain = env.scene.terrain
             if terrain is not None and terrain.terrain_origins is not None:
                 return terrain
         return None
 
+    def _has_command_curriculum(self):
+        return hasattr(getattr(self._velocity_command(), "cfg", None), "limit_ranges") and bool(
+            active_command_curriculum_axes(self._get_manager_env())
+        )
+
+    def command_ranges(self):
+        if self._has_command_curriculum():
+            return self._velocity_command().cfg.ranges.to_dict()
+        return None
+
+    def log(self, locs: dict, width: int = 80, pad: int = 35):
+        terrain = self._terrain_importer()
+        if terrain is None:
+            return super().log(locs, width, pad)
+
+        # RSL-RL averages reset-time extras. Report a single end-of-iteration
+        # curriculum snapshot, at the same point as the checkpoint save.
+        snapshot = {"Curriculum/terrain_levels": terrain.terrain_levels.float().mean().item()}
+        if self._has_command_curriculum():
+            snapshot.update(command_curriculum_log(self._get_manager_env()))
+        prefixes = ("Curriculum/lin_vel_cmd_levels/", "Curriculum/ang_vel_cmd_levels/")
+        ep_infos = [
+            {key: value for key, value in info.items() if key not in snapshot and not key.startswith(prefixes)}
+            for info in locs["ep_infos"]
+        ] or [{}]
+        ep_infos[0].update(snapshot)
+        super().log({**locs, "ep_infos": ep_infos}, width, pad)
+
     def save(self, path: str, infos=None):
         checkpoint_infos = {} if infos is None else dict(infos)
-        if hasattr(getattr(self._velocity_command(), "cfg", None), "limit_ranges"):
+        if self._has_command_curriculum():
             checkpoint_infos["command_curriculum_state"] = get_command_curriculum_state(self._get_manager_env())
         terrain = self._terrain_importer()
         if terrain is not None:
@@ -67,22 +100,22 @@ class CurriculumOnPolicyRunner(OnPolicyRunner):
 
     def load(self, path: str, load_optimizer: bool = True, map_location: str | None = None):
         infos = super().load(path, load_optimizer=load_optimizer, map_location=map_location)
-        if not isinstance(infos, dict):
-            return infos
+        saved = infos if isinstance(infos, dict) else {}
         terrain = self._terrain_importer()
-        terrain_restored = (
-            terrain is not None and "terrain_curriculum_state" in infos
-            and self._restore_terrain(terrain, infos["terrain_curriculum_state"])
-        )
-        command_restored = (
-            "command_curriculum_state" in infos
-            and hasattr(getattr(self._velocity_command(), "cfg", None), "limit_ranges")
-        )
-        if command_restored:
-            set_command_curriculum_state(
-                self._get_manager_env(), infos["command_curriculum_state"], resample=terrain is None
-            )
+        terrain_restored = False
+        if terrain is not None:
+            if "terrain_curriculum_state" in saved:
+                terrain_restored = self._restore_terrain(terrain, saved["terrain_curriculum_state"])
+            else:
+                warnings.warn("Checkpoint has no terrain curriculum state. Using initial terrain assignments.", stacklevel=2)
+        command_restored = False
+        if self._has_command_curriculum():
+            if "command_curriculum_state" in saved:
+                set_command_curriculum_state(self._get_manager_env(), saved["command_curriculum_state"])
+                command_restored = True
+            else:
+                warnings.warn("Checkpoint has no command curriculum state. Using initial velocity ranges.", stacklevel=2)
         # Reset physical state at the restored origins and start a fresh first command segment.
-        if terrain_restored or (terrain is not None and command_restored):
+        if terrain_restored or command_restored:
             self.env.reset()
         return infos

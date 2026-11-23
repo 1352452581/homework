@@ -167,13 +167,15 @@ def foot_clearance_reward(
     std: float,
     terrain_sensor_cfg: SceneEntityCfg | None = None,
     require_single_support: bool = False,
+    command_name: str | None = None,
+    command_threshold: float = 0.1,
 ) -> torch.Tensor:
     """Reward non-contact feet for reaching a target clearance height.
 
     The reward is evaluated only for feet that are currently in swing. This prevents
     stance feet from contributing a clearance reward and avoids the previous
     velocity-gated formulation, which returned its maximum value when a foot was
-    motionless at any height.
+    motionless at any height. If a command name is supplied, skip near-standing commands.
     """
     asset: RigidObject = env.scene[asset_cfg.name]
     contact_sensor: ContactSensor = env.scene.sensors[sensor_cfg.name]
@@ -193,6 +195,9 @@ def foot_clearance_reward(
     reward = swing_reward.sum(dim=1) / swing_count.clamp_min(1)
     if require_single_support:
         reward = reward * (is_contact.sum(dim=1) == 1)
+    if command_name is not None:
+        cmd_norm = torch.linalg.vector_norm(env.command_manager.get_command(command_name), dim=1)
+        reward = reward * (cmd_norm > command_threshold)
     return reward
 
 

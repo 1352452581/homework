@@ -190,7 +190,11 @@ def main(env_cfg: ManagerBasedRLEnvCfg | DirectRLEnvCfg | DirectMARLEnvCfg, agen
         runner.load(resume_path)
 
     # dump the configuration into log-directory
-    dump_yaml(os.path.join(log_dir, "params", "env.yaml"), env_cfg)
+    logged_env_cfg = env_cfg.to_dict()
+    command_ranges = runner.command_ranges()
+    if command_ranges is not None:
+        logged_env_cfg["commands"]["base_velocity"]["ranges"] = command_ranges
+    dump_yaml(os.path.join(log_dir, "params", "env.yaml"), logged_env_cfg)
     dump_yaml(os.path.join(log_dir, "params", "agent.yaml"), agent_cfg)
     export_deploy_cfg(env.unwrapped, log_dir)
     # copy the environment configuration file to the log directory
