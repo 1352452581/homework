@@ -180,7 +180,7 @@ class CommandsCfg:
             lin_vel_x=(-0.1, 0.1), lin_vel_y=(-0.1, 0.1), ang_vel_z=(-0.1, 0.1)
         ),
         limit_ranges=mdp.UniformLevelVelocityCommandCfg.Ranges(
-            lin_vel_x=(-0.3, 1.0), lin_vel_y=(-0.3, 0.3), ang_vel_z=(-0.5, 0.5)
+            lin_vel_x=(-0.3, 0.7), lin_vel_y=(-0.3, 0.3), ang_vel_z=(-0.5, 0.5)
         ),
     )
 
@@ -264,7 +264,7 @@ class RewardsCfg:
     base_linear_velocity = RewTerm(func=mdp.lin_vel_z_l2, weight=-2.0)
     base_angular_velocity = RewTerm(func=mdp.ang_vel_xy_l2, weight=-0.5)
     joint_acc = RewTerm(func=mdp.joint_acc_l2, weight=-2.5e-7)
-    action_rate = RewTerm(func=mdp.action_rate_l2, weight=-0.05)
+    action_rate = RewTerm(func=mdp.action_rate_l2, weight=-0.055)
     dof_pos_limits = RewTerm(func=mdp.joint_pos_limits, weight=-5.0)
 
     joint_deviation_arms = RewTerm(
@@ -314,7 +314,7 @@ class RewardsCfg:
     )
     feet_slide = RewTerm(
         func=mdp.feet_slide,
-        weight=-0.2,
+        weight=-0.22,
         params={
             "asset_cfg": SceneEntityCfg("robot", body_names=".*ankle.*"),
             "sensor_cfg": SceneEntityCfg("contact_forces", body_names=".*ankle.*"),
@@ -329,6 +329,7 @@ class RewardsCfg:
             "asset_cfg": SceneEntityCfg("robot", body_names=".*ankle.*"),
             "sensor_cfg": SceneEntityCfg("contact_forces", body_names=".*ankle.*"),
             "terrain_sensor_cfg": SceneEntityCfg("height_scanner"),
+            "require_single_support": True,
         },
     )
     feet_contact_forces = RewTerm(

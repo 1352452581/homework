@@ -166,6 +166,7 @@ def foot_clearance_reward(
     target_height: float,
     std: float,
     terrain_sensor_cfg: SceneEntityCfg | None = None,
+    require_single_support: bool = False,
 ) -> torch.Tensor:
     """Reward non-contact feet for reaching a target clearance height.
 
@@ -188,8 +189,11 @@ def foot_clearance_reward(
     height_reward = torch.exp(-0.5 * torch.square(normalized_height_error))
     swing_reward = height_reward * is_swing.float()
 
-    swing_count = is_swing.sum(dim=1).clamp_min(1.0)
-    return swing_reward.sum(dim=1) / swing_count
+    swing_count = is_swing.sum(dim=1)
+    reward = swing_reward.sum(dim=1) / swing_count.clamp_min(1)
+    if require_single_support:
+        reward = reward * (is_contact.sum(dim=1) == 1)
+    return reward
 
 
 def feet_too_near(
