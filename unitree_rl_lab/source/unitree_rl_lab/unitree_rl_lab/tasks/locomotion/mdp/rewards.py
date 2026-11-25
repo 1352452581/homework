@@ -35,6 +35,12 @@ def track_lin_vel_xy_yaw_frame_dynamic_std_exp(
     return torch.exp(-error_sq / dynamic_std.square())
 
 
+def yaw_rate_error_l2(env: ManagerBasedRLEnv, command_name: str) -> torch.Tensor:
+    """Penalize yaw drift even when the exponential tracking reward is near zero."""
+    target = env.command_manager.get_command(command_name)[:, 2]
+    return (env.scene["robot"].data.root_ang_vel_b[:, 2] - target).square()
+
+
 """
 Joint penalties.
 """

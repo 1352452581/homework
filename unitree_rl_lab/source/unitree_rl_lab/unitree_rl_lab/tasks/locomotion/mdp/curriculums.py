@@ -66,6 +66,11 @@ def _get_state(env: ManagerBasedRLEnv) -> dict:
     return state
 
 
+def get_lin_vel_curriculum_update_count(env: ManagerBasedRLEnv) -> int:
+    """Return the number of successful linear command range expansions."""
+    return int(_get_state(env)["lin_update_count"])
+
+
 def get_command_curriculum_state(env: ManagerBasedRLEnv) -> dict:
     """Take a checkpoint-safe snapshot of the enabled command curricula."""
     state = _get_state(env)

@@ -24,6 +24,15 @@ from unitree_rl_lab.tasks.locomotion.terrains import VELOCITY_CURRICULUM_TERRAIN
 G1_FEET = ("left_ankle_roll_link", "right_ankle_roll_link")
 
 
+def push_robot_by_velocity_curriculum(env, env_ids):
+    """Increase the push limit by 0.05 m/s per expansion, up to 0.50 m/s per axis."""
+    update_count = mdp.get_lin_vel_curriculum_update_count(env)
+    push_limit = 0.05 * ( min(update_count, 10))
+    mdp.push_by_setting_velocity(
+        env, env_ids, velocity_range={"x": (-push_limit, push_limit), "y": (-push_limit, push_limit)}
+    )
+
+
 @configclass
 class RobotSceneCfg(InteractiveSceneCfg):
     """Configuration for the terrain scene with a legged robot."""
@@ -136,10 +145,9 @@ class EventCfg:
 
     # interval
     push_robot = EventTerm(
-        func=mdp.push_by_setting_velocity,
+        func=push_robot_by_velocity_curriculum,
         mode="interval",
-        interval_range_s=(5.0, 5.0),
-        params={"velocity_range": {"x": (-0.5, 0.5), "y": (-0.5, 0.5)}},
+        interval_range_s=(5.0, 8.0),
     )
 
 
@@ -236,11 +244,13 @@ class RewardsCfg:
         func=mdp.track_ang_vel_z_exp, weight=0.5, params={"command_name": "base_velocity", "std": math.sqrt(0.25)}
     )
 
-    alive = RewTerm(func=mdp.is_alive, weight=0.15)
+    alive = RewTerm(func=mdp.is_alive, weight=1.5)
+    termination_penalty = RewTerm(func=mdp.is_terminated, weight=-200.0)
 
     # -- base
     base_linear_velocity = RewTerm(func=mdp.lin_vel_z_l2, weight=-2.0)
     base_angular_velocity = RewTerm(func=mdp.ang_vel_xy_l2, weight=-0.05)
+    yaw_rate_error = RewTerm(func=mdp.yaw_rate_error_l2, weight=-1.0, params={"command_name": "base_velocity"})
     joint_vel = RewTerm(func=mdp.joint_vel_l2, weight=-0.001)
     joint_acc = RewTerm(func=mdp.joint_acc_l2, weight=-2.5e-7)
     action_rate = RewTerm(func=mdp.action_rate_l2, weight=-0.05)
@@ -309,7 +319,7 @@ class RewardsCfg:
     )
     feet_clearance = RewTerm(
         func=mdp.foot_clearance_reward,
-        weight=2.0,
+        weight=0.5,
         params={
             "std": 0.05,
             "target_height": 0.1,
