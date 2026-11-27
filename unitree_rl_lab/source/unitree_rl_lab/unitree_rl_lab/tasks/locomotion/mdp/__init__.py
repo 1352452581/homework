@@ -5,3 +5,4 @@ from .commands import *  # noqa: F401, F403
 from .curriculums import *  # noqa: F401, F403
 from .observations import *  # noqa: F401, F403
 from .rewards import *  # noqa: F401, F403
+from .qualified_feet import QualifiedFootReward, loaded_foot_edge_penalty  # noqa: F401

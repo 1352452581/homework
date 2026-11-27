@@ -10,7 +10,9 @@ except ImportError:
 from isaaclab.assets import Articulation, RigidObject
 from isaaclab.managers import SceneEntityCfg
 from isaaclab.sensors import ContactSensor
-from isaaclab.utils.math import yaw_quat
+from isaaclab.utils.math import quat_apply
+
+from .commands.velocity_command import planar_velocity_in_yaw_frame
 
 if TYPE_CHECKING:
     from isaaclab.envs import ManagerBasedRLEnv
@@ -22,6 +24,7 @@ def track_lin_vel_xy_yaw_frame_dynamic_std_exp(
     std: float,
     high_speed_std: float,
     asset_cfg: SceneEntityCfg = SceneEntityCfg("robot"),
+    progress_weight: float = 0.0,
 ) -> torch.Tensor:
     """Tighten XY tracking tolerance linearly from 0.2 to 0.5 m/s."""
     asset: RigidObject = env.scene[asset_cfg.name]
@@ -30,9 +33,60 @@ def track_lin_vel_xy_yaw_frame_dynamic_std_exp(
     speed_fraction = ((target_speed - 0.2) / (0.5 - 0.2)).clamp(0.0, 1.0)
     dynamic_std = std + speed_fraction * (high_speed_std - std)
 
-    velocity_yaw = quat_apply_inverse(yaw_quat(asset.data.root_quat_w), asset.data.root_lin_vel_w[:, :3])
-    error_sq = (target_xy - velocity_yaw[:, :2]).square().sum(dim=1)
-    return torch.exp(-error_sq / dynamic_std.square())
+    actual_xy = planar_velocity_in_yaw_frame(asset)
+    target_speed_sq = target_speed.square()
+    error_sq = (target_xy - actual_xy).square().sum(dim=1)
+    tracking = torch.exp(-error_sq / dynamic_std.square())
+    if progress_weight == 0.0:
+        return tracking
+
+    # Credit the requested-direction component up to the commanded speed.
+    progress = (actual_xy * target_xy).sum(dim=1) / target_speed_sq.clamp_min(0.03**2)
+    moving_reward = torch.lerp(tracking, progress.clamp(0.0, 1.0), progress_weight)
+    return torch.where(target_speed >= 0.03, moving_reward, tracking)
+
+
+def loaded_foot_slip(
+    env: ManagerBasedRLEnv,
+    asset_cfg: SceneEntityCfg,
+    sensor_cfg: SceneEntityCfg,
+    sole_offset: tuple[float, float, float],
+    force_threshold: float,
+) -> torch.Tensor:
+    """Penalize horizontal velocity at the sole center while the foot bears load."""
+    data = env.scene[asset_cfg.name].data
+    ids = asset_cfg.body_ids
+    quat = data.body_link_quat_w[:, ids]
+    offset = quat_apply(quat, quat.new_tensor(sole_offset).expand(*quat.shape[:-1], 3))
+    sole_pos = data.body_link_pos_w[:, ids] + offset
+    com_to_sole = sole_pos - data.body_com_pos_w[:, ids]
+    sole_vel = data.body_com_lin_vel_w[:, ids] + torch.cross(
+        data.body_com_ang_vel_w[:, ids], com_to_sole, dim=-1
+    )
+    sensor = env.scene.sensors[sensor_cfg.name].data
+    loaded = sensor.net_forces_w[:, sensor_cfg.body_ids, 2] > force_threshold
+    return (sole_vel[..., :2].norm(dim=-1) * loaded).sum(dim=1)
+
+
+def ground_contact_slip(
+    env: ManagerBasedRLEnv,
+    asset_cfg: SceneEntityCfg,
+    sensor_names: tuple[str, ...],
+    force_threshold: float,
+) -> torch.Tensor:
+    """Penalize contact-centroid slip, scaling linearly up to full weight at force_threshold."""
+    data = env.scene[asset_cfg.name].data
+    ids = asset_cfg.body_ids
+    sensors = [env.scene.sensors[name].data for name in sensor_names]
+    points = torch.cat([sensor.contact_pos_w for sensor in sensors], dim=1)
+    force = torch.cat([sensor.force_matrix_w for sensor in sensors], dim=1)
+    vertical_force = force[..., 2]
+    valid = torch.isfinite(points).all(dim=-1) & torch.isfinite(vertical_force)
+    load_weight = torch.where(valid, (vertical_force / force_threshold).clamp(0.0, 1.0), 0.0)
+    displacement = torch.where(valid.unsqueeze(-1), points - data.body_com_pos_w[:, ids, None], 0.0)
+    omega = data.body_com_ang_vel_w[:, ids, None].expand_as(displacement)
+    velocity = data.body_com_lin_vel_w[:, ids, None] + torch.cross(omega, displacement, dim=-1)
+    return (velocity[..., :2].norm(dim=-1) * load_weight).sum(dim=(1, 2))
 
 
 def yaw_rate_error_l2(env: ManagerBasedRLEnv, command_name: str) -> torch.Tensor:
@@ -175,6 +229,7 @@ def foot_clearance_reward(
     require_single_support: bool = False,
     command_name: str | None = None,
     command_threshold: float = 0.1,
+    max_swing_time: float | None = None,
 ) -> torch.Tensor:
     """Reward non-contact feet for reaching a target clearance height.
 
@@ -195,6 +250,10 @@ def foot_clearance_reward(
 
     normalized_height_error = (foot_height - target_height) / std
     height_reward = torch.exp(-0.5 * torch.square(normalized_height_error))
+    if max_swing_time is not None:
+        # A foot held in the air indefinitely must not keep collecting clearance reward.
+        air_time = contact_sensor.data.current_air_time[:, sensor_cfg.body_ids]
+        is_swing = is_swing & (air_time <= max_swing_time)
     swing_reward = height_reward * is_swing.float()
 
     swing_count = is_swing.sum(dim=1)
@@ -250,6 +309,22 @@ Feet Gait rewards.
 """
 
 
+def prolonged_foot_support(
+    env: ManagerBasedRLEnv,
+    sensor_cfg: SceneEntityCfg,
+    command_name: str,
+    max_duration: float,
+    command_threshold: float = 0.03,
+) -> torch.Tensor:
+    """Penalize feet that never leave stance or never finish swing while commanded to move."""
+    data = env.scene.sensors[sensor_cfg.name].data
+    duration = torch.maximum(
+        data.current_air_time[:, sensor_cfg.body_ids], data.current_contact_time[:, sensor_cfg.body_ids]
+    )
+    moving = env.command_manager.get_command(command_name).norm(dim=1) > command_threshold
+    return (duration - max_duration).clamp(0.0, max_duration).sum(dim=1) * moving
+
+
 def feet_gait(
     env: ManagerBasedRLEnv,
     period: float,
@@ -257,6 +332,8 @@ def feet_gait(
     sensor_cfg: SceneEntityCfg,
     threshold: float = 0.5,
     command_name=None,
+    penalize_mismatch: bool = False,
+    command_threshold: float = 0.1,
 ) -> torch.Tensor:
     contact_sensor: ContactSensor = env.scene.sensors[sensor_cfg.name]
     is_contact = contact_sensor.data.current_contact_time[:, sensor_cfg.body_ids] > 0
@@ -273,9 +350,13 @@ def feet_gait(
         is_stance = leg_phase[:, i] < threshold
         reward += ~(is_stance ^ is_contact[:, i])
 
+    if penalize_mismatch:
+        # +2 for both feet matching; 0 for one; -2 for neither.
+        reward = 2.0 * reward - len(sensor_cfg.body_ids)
+
     if command_name is not None:
         cmd_norm = torch.norm(env.command_manager.get_command(command_name), dim=1)
-        reward *= cmd_norm > 0.1
+        reward *= cmd_norm > command_threshold
     return reward
 
 

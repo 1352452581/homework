@@ -5,6 +5,13 @@ from dataclasses import MISSING
 import torch
 from isaaclab.envs.mdp import UniformVelocityCommand, UniformVelocityCommandCfg
 from isaaclab.utils import configclass
+from isaaclab.utils.math import quat_apply_inverse, yaw_quat
+
+
+def planar_velocity_in_yaw_frame(asset, env_ids=slice(None)) -> torch.Tensor:
+    """Return ground-plane base velocity expressed in the robot heading frame."""
+    rotation = yaw_quat(asset.data.root_quat_w[env_ids])
+    return quat_apply_inverse(rotation, asset.data.root_lin_vel_w[env_ids])[:, :2]
 
 
 @configclass
@@ -75,7 +82,11 @@ class EpisodeVelocityCommand(UniformVelocityCommand):
         current_command = self.command[env_ids]
         target_xy = current_command[:, :2].norm(dim=1)
         target_yaw = current_command[:, 2].abs()
-        error_xy = (current_command[:, :2] - self.robot.data.root_lin_vel_b[env_ids, :2]).norm(dim=1)
+        if self.cfg.track_xy_in_yaw_frame:
+            actual_xy = planar_velocity_in_yaw_frame(self.robot, env_ids)
+        else:
+            actual_xy = self.robot.data.root_lin_vel_b[env_ids, :2]
+        error_xy = (current_command[:, :2] - actual_xy).norm(dim=1)
         error_yaw = (current_command[:, 2] - self.robot.data.root_ang_vel_b[env_ids, 2]).abs()
         self.metrics["error_vel_xy"][env_ids] += torch.where(sampled, error_xy, 0.0) / self._metric_scale
         self.metrics["error_vel_yaw"][env_ids] += torch.where(sampled, error_yaw, 0.0) / self._metric_scale
@@ -96,4 +107,5 @@ class EpisodeVelocityCommand(UniformVelocityCommand):
 @configclass
 class EpisodeVelocityCommandCfg(UniformLevelVelocityCommandCfg):
     class_type: type = EpisodeVelocityCommand
+    track_xy_in_yaw_frame: bool = False
     segment_durations_s: tuple[float, ...] = (5.0, 5.0, 10.0)

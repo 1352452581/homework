@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import warnings
+from math import isclose
 
 import torch
 from rsl_rl.runners import OnPolicyRunner
@@ -9,7 +10,10 @@ from unitree_rl_lab.tasks.locomotion.mdp.curriculums import (
     active_command_curriculum_axes,
     command_curriculum_log,
     get_command_curriculum_state,
+    get_push_curriculum_state,
+    push_curriculum_log,
     set_command_curriculum_state,
+    set_push_curriculum_state,
     terrain_levels_tracking,
 )
 
@@ -40,6 +44,10 @@ class CurriculumOnPolicyRunner(OnPolicyRunner):
             active_command_curriculum_axes(self._get_manager_env())
         )
 
+    def _has_push_curriculum(self):
+        manager = getattr(self._get_manager_env(), "curriculum_manager", None)
+        return manager is not None and "push_levels" in manager.active_terms
+
     def command_ranges(self):
         if self._has_command_curriculum():
             return self._velocity_command().cfg.ranges.to_dict()
@@ -55,6 +63,9 @@ class CurriculumOnPolicyRunner(OnPolicyRunner):
         snapshot = {"Curriculum/terrain_levels": terrain.terrain_levels.float().mean().item()}
         if self._has_command_curriculum():
             snapshot.update(command_curriculum_log(self._get_manager_env()))
+        if self._has_push_curriculum():
+            push_log = push_curriculum_log(self._get_manager_env())
+            snapshot.update({f"Curriculum/push_levels/{key}": value for key, value in push_log.items()})
         prefixes = ("Curriculum/lin_vel_cmd_levels/", "Curriculum/ang_vel_cmd_levels/")
         ep_infos = [
             {key: value for key, value in info.items() if key not in snapshot and not key.startswith(prefixes)}
@@ -67,6 +78,10 @@ class CurriculumOnPolicyRunner(OnPolicyRunner):
         checkpoint_infos = {} if infos is None else dict(infos)
         if self._has_command_curriculum():
             checkpoint_infos["command_curriculum_state"] = get_command_curriculum_state(self._get_manager_env())
+        if self._has_push_curriculum():
+            push_state = get_push_curriculum_state(self._get_manager_env())
+            push_state.pop("full_since")
+            checkpoint_infos["push_curriculum_state"] = push_state
         terrain = self._terrain_importer()
         if terrain is not None:
             checkpoint_infos["terrain_curriculum_state"] = {
@@ -100,6 +115,9 @@ class CurriculumOnPolicyRunner(OnPolicyRunner):
 
     def load(self, path: str, load_optimizer: bool = True, map_location: str | None = None):
         infos = super().load(path, load_optimizer=load_optimizer, map_location=map_location)
+        if load_optimizer and getattr(self.alg, "schedule", None) == "adaptive":
+            # PPO's adaptive scheduler uses a separate scalar from the optimizer.
+            self.alg.learning_rate = float(self.alg.optimizer.param_groups[0]["lr"])
         saved = infos if isinstance(infos, dict) else {}
         terrain = self._terrain_importer()
         terrain_restored = False
@@ -115,6 +133,22 @@ class CurriculumOnPolicyRunner(OnPolicyRunner):
                 command_restored = True
             else:
                 warnings.warn("Checkpoint has no command curriculum state. Using initial velocity ranges.", stacklevel=2)
+        if self._has_push_curriculum():
+            push_state = saved.get("push_curriculum_state", {})
+            if push_state.get("level") == 0:
+                # Pending zero-push batches belong to the exact restored velocity range.
+                old_ranges = saved.get("command_curriculum_state", {})
+                ranges = self._velocity_command().cfg.ranges
+                if any(
+                    axis not in old_ranges
+                    or any(
+                        not isclose(a, b, rel_tol=0.0, abs_tol=1e-7)
+                        for a, b in zip(old_ranges[axis], getattr(ranges, axis))
+                    )
+                    for axis in ("lin_vel_x", "lin_vel_y", "ang_vel_z")
+                ):
+                    push_state = {}
+            set_push_curriculum_state(self._get_manager_env(), push_state)
         # Reset physical state at the restored origins and start a fresh first command segment.
         if terrain_restored or command_restored:
             self.env.reset()

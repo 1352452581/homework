@@ -14,8 +14,7 @@ _CURRICULUM_STATE_ATTR = "_unitree_velocity_curriculum_state"
 _MIN_EPISODES_PER_UPDATE = 1024
 _FALL_RATE_THRESHOLD = 0.10
 _TRACKING_REWARD_RATIO = 0.80
-_LIN_VEL_ERROR_THRESHOLD = 0.25
-_ANG_VEL_ERROR_THRESHOLD = 0.50
+_VELOCITY_ERROR_RATIO = 0.25
 _COMMAND_AXES = {
     "lin": ("lin_vel_cmd_levels", ("lin_vel_x", "lin_vel_y")),
     "ang": ("ang_vel_cmd_levels", ("ang_vel_z",)),
@@ -75,7 +74,7 @@ def get_command_curriculum_state(env: ManagerBasedRLEnv) -> dict:
     """Take a checkpoint-safe snapshot of the enabled command curricula."""
     state = _get_state(env)
     cfg = env.command_manager.get_term("base_velocity").cfg
-    saved = {"limit_ranges": {}}
+    saved = {"limit_ranges": {}, "track_xy_in_yaw_frame": getattr(cfg, "track_xy_in_yaw_frame", False)}
     for axis in active_command_curriculum_axes(env):
         _, names = _COMMAND_AXES[axis]
         for name in names:
@@ -107,8 +106,11 @@ def set_command_curriculum_state(env: ManagerBasedRLEnv, saved_state: dict) -> N
         state[count_name] = int(saved_state.get(count_name, state[count_name]))
         if isinstance(saved_state.get(stats_name), dict):
             state[stats_name].update({key: float(value) for key, value in saved_state[stats_name].items()})
-        if range_changed:
-            # Keep the last reported batch, but discard pending samples from a different range.
+        frame_changed = axis == "lin" and saved_state.get("track_xy_in_yaw_frame", False) != getattr(
+            command_term.cfg, "track_xy_in_yaw_frame", False
+        )
+        if range_changed or frame_changed:
+            # Keep the last reported batch, but discard pending samples from the old setup.
             for key in ("episodes", "reward_sum", "tracking_error_sum", "fall_sum"):
                 state[stats_name][key] = 0.0
 
@@ -159,7 +161,6 @@ def _update_axis(
     reward_term_name: str,
     metric_name: str,
     range_names: tuple[str, ...],
-    error_threshold: float,
 ) -> dict[str, float]:
     state = _get_state(env)
     stats = state[f"{axis}_stats"]
@@ -191,7 +192,12 @@ def _update_axis(
         stats["last_tracking_error"] = mean_error
         stats["last_fall_rate"] = mean_fall_rate
 
-        ready = mean_error < error_threshold and mean_fall_rate < _FALL_RATE_THRESHOLD
+        ranges = env.command_manager.get_term("base_velocity").cfg.ranges
+        # Match the XY vector norm (or yaw absolute error) used by the metrics.
+        max_speed = sum(max(abs(v) for v in getattr(ranges, name)) ** 2 for name in range_names) ** 0.5
+        error_threshold = _VELOCITY_ERROR_RATIO * max_speed
+        error_ok = mean_error <= error_threshold or isclose(mean_error, error_threshold, abs_tol=1e-8)
+        ready = error_ok and mean_fall_rate < _FALL_RATE_THRESHOLD
         # Linear tracking uses a command-dependent std, so its reward is logged only.
         if ready and axis == "ang":
             reward_weight = float(env.reward_manager.get_term_cfg(reward_term_name).weight)
@@ -231,7 +237,6 @@ def lin_vel_cmd_levels(
         reward_term_name=reward_term_name,
         metric_name="error_vel_xy",
         range_names=("lin_vel_x", "lin_vel_y"),
-        error_threshold=_LIN_VEL_ERROR_THRESHOLD,
     )
 
 
@@ -248,8 +253,68 @@ def ang_vel_cmd_levels(
         reward_term_name=reward_term_name,
         metric_name="error_vel_yaw",
         range_names=("ang_vel_z",),
-        error_threshold=_ANG_VEL_ERROR_THRESHOLD,
     )
+
+
+def _velocity_at_limits(env: ManagerBasedRLEnv) -> bool:
+    cfg = env.command_manager.get_term("base_velocity").cfg
+    return all(
+        isclose(value, limit, rel_tol=0.0, abs_tol=1e-7)
+        for axis in ("lin_vel_x", "lin_vel_y", "ang_vel_z")
+        for value, limit in zip(getattr(cfg.ranges, axis), getattr(cfg.limit_ranges, axis))
+    )
+
+
+def get_push_curriculum_state(env: ManagerBasedRLEnv) -> dict:
+    if not hasattr(env, "_push_curriculum_state"):
+        set_push_curriculum_state(env, {})
+    return dict(env._push_curriculum_state)
+
+
+def set_push_curriculum_state(env: ManagerBasedRLEnv, saved: dict) -> None:
+    state = dict(level=0, stable_batches=0, episodes=0, falls=0, fall_rate=0.0, full_since=None)
+    if saved.get("level") == 1 or _velocity_at_limits(env):
+        for key in ("level", "stable_batches", "episodes", "falls", "fall_rate"):
+            if key in saved:
+                state[key] = saved[key]
+    # Resume starts fresh physical episodes at the restored command range.
+    if (state["level"] == 1 or _velocity_at_limits(env)) and env.common_step_counter == 0:
+        state["full_since"] = 0
+    env._push_curriculum_state = state
+
+
+def push_curriculum_log(env: ManagerBasedRLEnv) -> dict:
+    state = get_push_curriculum_state(env)
+    return {key: state[key] for key in ("level", "stable_batches", "fall_rate")}
+
+
+def push_levels(env: ManagerBasedRLEnv, env_ids: Sequence[int] | slice) -> dict:
+    """Start push training after three stable batches at full command ranges."""
+    state = get_push_curriculum_state(env)
+    ids = _completed_env_ids(env, env_ids)
+    if state["level"] == 0:
+        if not _velocity_at_limits(env):
+            state.update(full_since=None, episodes=0, falls=0, stable_batches=0, fall_rate=0.0)
+            ids = ids[:0]
+        else:
+            if state["full_since"] is None:
+                state["full_since"] = env.common_step_counter
+    if state["full_since"] is not None:
+        # Count only episodes started under the current speed and push conditions.
+        elapsed = env.common_step_counter - state["full_since"]
+        ids = ids[env.episode_length_buf[ids] <= elapsed]
+    if ids.numel():
+        state["episodes"] += ids.numel()
+        state["falls"] += int(env.termination_manager.terminated[ids].sum().item())
+    if state["episodes"] >= _MIN_EPISODES_PER_UPDATE:
+        state["fall_rate"] = state["falls"] / state["episodes"]
+        state.update(episodes=0, falls=0)
+        if state["level"] == 0:
+            state["stable_batches"] = state["stable_batches"] + 1 if state["fall_rate"] <= 0.03 else 0
+            if state["stable_batches"] == 3:
+                state.update(level=1, stable_batches=0, full_since=env.common_step_counter)
+    env._push_curriculum_state = state
+    return push_curriculum_log(env)
 
 
 def terrain_levels_tracking(env: ManagerBasedRLEnv, env_ids: Sequence[int] | slice) -> torch.Tensor:
