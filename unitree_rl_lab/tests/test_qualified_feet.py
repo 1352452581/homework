@@ -73,6 +73,8 @@ class FootRewardTests(unittest.TestCase):
         self.data = SimpleNamespace(
             current_contact_time=torch.ones(2, 2), net_forces_w=torch.zeros(2, 2, 3)
         )
+        self.data.net_forces_w_history = torch.zeros(2, 4, 2, 3)
+        self.data.net_forces_w_history[..., 2] = 100.0
         self.robot = SimpleNamespace(
             body_pos_w=torch.zeros(2, 2, 3), root_lin_vel_w=torch.zeros(2, 3),
             root_ang_vel_b=torch.zeros(2, 3),
@@ -87,9 +89,12 @@ class FootRewardTests(unittest.TestCase):
         self.command = torch.tensor([[0.5, 0.0, 0.0]]).repeat(2, 1)
         self.env = SimpleNamespace(
             num_envs=2, device="cpu", step_dt=0.02, common_step_counter=0,
+            cfg=SimpleNamespace(decimation=4),
             episode_length_buf=torch.zeros(2, dtype=torch.long),
-            scene=Scene(robot=SimpleNamespace(data=self.robot), contact=SimpleNamespace(data=self.data)),
+            scene=Scene(robot=SimpleNamespace(data=self.robot),
+                        contact=SimpleNamespace(data=self.data, cfg=SimpleNamespace(history_length=4))),
             command_manager=SimpleNamespace(get_command=lambda name: self.command),
+            extras={"log": {}},
         )
         self.env.scene["ground"] = SimpleNamespace(data=SimpleNamespace(ray_hits_w=self.ground_hits))
         self.env.scene.env_origins = torch.zeros(2, 3)
@@ -98,6 +103,7 @@ class FootRewardTests(unittest.TestCase):
             asset_cfg=SimpleNamespace(name="robot", body_ids=[0, 1]),
             terrain_sensor_cfg=SimpleNamespace(name="ground"),
         )
+        self.gait_mode = "phase"
         self.terms = {
             mode: QualifiedFootReward(SimpleNamespace(params={**self.params, "mode": mode}), self.env)
             for mode in ("clearance", "gait", "prolonged_support")
@@ -110,7 +116,8 @@ class FootRewardTests(unittest.TestCase):
             self.env.common_step_counter += 1
             self.env.episode_length_buf += 1
             self.result = {
-                mode: term(self.env, mode=mode, **self.params) for mode, term in self.terms.items()
+                mode: term(self.env, mode=mode, gait_mode=self.gait_mode, **self.params)
+                for mode, term in self.terms.items()
             }
         return self.result
 
@@ -232,6 +239,9 @@ class FootRewardTests(unittest.TestCase):
             self.assertFalse(term.armed[0].any())
             term.reset()
             self.assertTrue((term.phase_time == 0).all())
+            self.assertTrue((term.flat_load_time == 0).all())
+            self.assertTrue((term.last_swing_foot == -1).all())
+            self.assertFalse(term.alternating_swing.any())
 
     def test_g1_config_parameters_match_manager_signature(self):
         # Check the real config expressions without importing Isaac Sim.
@@ -255,6 +265,8 @@ class FootRewardTests(unittest.TestCase):
             params = eval(compile(ast.Expression(expr), "config", "eval"), namespace)
             inspect.signature(QualifiedFootReward.__call__).bind(None, self.env, **params)
             self.assertEqual(params["min_stance_time"], 0.08)
+            if params["mode"] == "gait":
+                self.assertEqual(params["gait_mode"], "alternating")
             modes.append(params["mode"])
         self.assertEqual(set(modes), set(self.terms))
 
@@ -310,6 +322,7 @@ class FootRewardTests(unittest.TestCase):
         self.tilt_feet(0.3)
         self.assertTrue((self.step(4)["clearance"] == 0).all())
         self.tilt_feet(0.0)
+        self.assertTrue((self.step(3)["clearance"] == 0).all())
         self.assertTrue((self.step()["clearance"] == 1).all())
 
     def test_flat_support_follows_sloped_terrain(self):
@@ -349,6 +362,178 @@ class FootRewardTests(unittest.TestCase):
                       {"SceneEntityCfg": lambda name, **kw: SimpleNamespace(name=name, **kw),
                        "G1_FEET": ("left_ankle_roll_link", "right_ankle_roll_link")})
         inspect.signature(foot_module.loaded_foot_edge_penalty).bind(self.env, **params)
+
+    def set_foot(self, foot, touching):
+        self.data.current_contact_time[:, foot] = 0.02 if touching else 0.0
+        self.data.net_forces_w[:, foot, 2] = 100.0 if touching else 0.0
+        self.robot.body_pos_w[:, foot, 2] = 0.035 if touching else 0.1
+
+    def test_alternating_gait_accepts_either_initial_foot_and_ignores_clock(self):
+        self.gait_mode = "alternating"
+        self.step(4)
+        self.set_foot(1, False)
+        self.assertTrue((self.step(5)["gait"] == 2).all())
+        # Changing an unobserved episode phase must not alter contact-based credit.
+        self.env.episode_length_buf += 137
+        self.assertTrue((self.step()["gait"] == 2).all())
+        self.set_foot(1, True)
+        self.step(4)
+        self.set_foot(0, False)
+        self.assertTrue((self.step(5)["gait"] == 2).all())
+        self.assertTrue((self.terms["gait"].last_swing_foot == 0).all())
+
+    def test_alternating_gait_rejects_repeated_same_foot(self):
+        self.gait_mode = "alternating"
+        self.step(4)
+        self.lift()
+        self.assertTrue((self.step(5)["gait"] == 2).all())
+        self.land()
+        self.step(4)
+        self.lift()
+        self.assertTrue((self.step(5)["gait"] == -2).all())
+        self.land()
+        self.step(4)
+        self.set_foot(0, False)
+        self.assertTrue((self.step(5)["gait"] == 2).all())
+
+    def test_alternating_gait_rejects_flight_and_prolonged_swing(self):
+        self.gait_mode = "alternating"
+        self.step(4)
+        self.lift()
+        self.step(5)
+        self.assertTrue((self.step(20)["gait"] == 0).all())
+        self.set_foot(0, False)
+        self.assertTrue((self.step()["gait"] == -2).all())
+        self.command.zero_()
+        self.assertTrue((self.step()["gait"] == 0).all())
+
+    def test_toe_landing_cannot_replenish_clearance_budget(self):
+        self.step(4)
+        self.lift()
+        self.step(30)
+        self.land()
+        self.tilt_feet(0.3)
+        # Keep the left supporting foot flat; only the landing foot is on its toe.
+        self.robot.body_link_quat_w[:, 0] = torch.tensor([1.0, 0.0, 0.0, 0.0])
+        self.robot.body_pos_w[:, 0, 2] = 0.035
+        self.step(8)
+        self.assertTrue((self.terms["clearance"].air_age[:, 1] > 0.45).all())
+        self.assertTrue((self.terms["clearance"].flat_load_time[:, 1] == 0).all())
+        self.lift()
+        self.assertTrue((self.step(5)["clearance"] == 0).all())
+        self.land()
+        self.tilt_feet(0.0)
+        self.step(4)
+        self.lift()
+        self.assertTrue((self.step(5)["clearance"] > 0).all())
+
+    def test_alternating_gait_needs_flat_support_and_respects_progress(self):
+        self.gait_mode = "alternating"
+        self.step(4)
+        self.lift()
+        self.robot.root_lin_vel_w.zero_()
+        self.assertTrue((self.step(5)["gait"] == 0).all())
+        self.robot.root_lin_vel_w[:, 0] = 0.5
+        self.assertTrue((self.step()["gait"] == 2).all())
+        self.tilt_feet(0.3)
+        self.assertTrue((self.step()["gait"] == 0).all())
+
+    def test_standing_resets_alternation_and_logs_diagnostics(self):
+        self.gait_mode = "alternating"
+        self.step(4)
+        self.lift()
+        self.step(5)
+        self.land()
+        self.command.zero_()
+        self.step(4)
+        self.assertTrue((self.terms["gait"].last_swing_foot == -1).all())
+        for term in self.terms.values():
+            term.reset()
+        self.assertAlmostEqual(self.env.extras["log"]["Gait/standing_success_fraction"].item(), 0.25)
+        self.assertEqual(self.env.extras["log"]["Gait/flat_loaded_fraction"].item(), 1.0)
+        for value in self.env.extras["log"].values():
+            self.assertTrue(torch.isfinite(value).all())
+        self.command[:, 0] = 0.5
+        self.step(4)
+        self.lift()
+        self.assertTrue((self.step(5)["gait"] == 2).all())
+
+    def test_diagnostics_survive_log_replacement_and_partial_reset(self):
+        self.step(4)
+        self.env.extras["log"] = {}
+        term = self.terms["clearance"]
+        term.reset(torch.tensor([0]))
+        self.assertEqual(self.env.extras["log"]["Gait/flat_loaded_fraction"].item(), 1.0)
+        total, count = term._diagnostics["Gait/flat_loaded_fraction"]
+        self.assertEqual(count[0].item(), 0.0)
+        self.assertGreater(count[1].item(), 0.0)
+        self.env.extras["log"] = {}
+        term.reset(torch.tensor([1]))
+        self.assertEqual(self.env.extras["log"]["Gait/flat_loaded_fraction"].item(), 1.0)
+
+    def test_low_ankle_lift_does_not_count_as_real_clearance(self):
+        self.gait_mode = "alternating"
+        self.step(4)
+        self.lift(height=0.045)  # Actual sole clearance is only 0.010 m.
+        result = self.step(5)
+        self.assertTrue((result["gait"] == 0).all())
+        self.assertTrue((result["clearance"] == 0).all())
+        self.assertTrue(self.terms["gait"].stance.all())
+        self.lift(height=0.076)  # Actual sole clearance exceeds 0.040 m.
+        self.assertTrue((self.step(5)["gait"] > 0).all())
+
+    def test_toe_down_swing_cannot_receive_target_height_credit(self):
+        self.gait_mode = "alternating"
+        self.step(4)
+        self.lift(height=0.1)
+        self.robot.body_link_quat_w[:, 1, 0] = math.cos(0.4 / 2)
+        self.robot.body_link_quat_w[:, 1, 2] = math.sin(0.4 / 2)
+        result = self.step(5)
+        self.assertTrue((result["gait"] == 0).all())
+        self.assertTrue((result["clearance"] == 0).all())
+        self.robot.body_link_quat_w[:, 1] = torch.tensor([1.0, 0.0, 0.0, 0.0])
+        result = self.step(5)
+        self.assertTrue((result["gait"] == 2).all())
+        self.assertTrue(torch.allclose(result["clearance"], torch.ones(2)))
+
+    def test_flight_penalty_detects_hop_between_control_samples(self):
+        history = self.data.net_forces_w_history
+        func = foot_module.feet_flight_penalty
+        self.assertTrue((func(self.env, self.params["sensor_cfg"]) == 0).all())
+        history[:, 2] = 0.0  # One physics sample was airborne; latest sample landed.
+        self.assertTrue((self.data.current_contact_time > 0).all())
+        self.assertTrue((func(self.env, self.params["sensor_cfg"]) == 0.25).all())
+        self.command.zero_()  # Standing commands must not exempt hops.
+        self.assertTrue((func(self.env, self.params["sensor_cfg"]) == 0.25).all())
+        history.zero_()
+        self.assertTrue((func(self.env, self.params["sensor_cfg"]) == 1).all())
+        history[:, :, 0, 2] = 100.0  # Continuous single-foot support is allowed.
+        self.assertTrue((func(self.env, self.params["sensor_cfg"]) == 0).all())
+
+    def test_flight_history_covers_entire_control_interval(self):
+        sensor = self.env.scene.sensors["contact"]
+        sensor.cfg.history_length = 3
+        with self.assertRaises(ValueError):
+            foot_module.feet_flight_penalty(self.env, self.params["sensor_cfg"])
+
+    def test_flight_config_and_real_clearance_target(self):
+        tree = ast.parse((MDP.parent / "robots/g1/29dof/velocity_env_cfg.py").read_text())
+        rewards = next(n for n in tree.body if isinstance(n, ast.ClassDef) and n.name == "RewardsCfg")
+        flight = next(n.value for n in rewards.body if isinstance(n, ast.Assign)
+                      and n.targets[0].id == "feet_flight")
+        keys = {kw.arg: kw.value for kw in flight.keywords}
+        self.assertEqual(keys["func"].attr, "feet_flight_penalty")
+        self.assertEqual(ast.literal_eval(keys["weight"]), -2.0)
+        params = eval(compile(ast.Expression(keys["params"]), "config", "eval"),
+                      {"SceneEntityCfg": lambda name, **kw: SimpleNamespace(name=name, **kw),
+                       "G1_FEET": ("left_ankle_roll_link", "right_ankle_roll_link")})
+        inspect.signature(foot_module.feet_flight_penalty).bind(self.env, **params)
+        clearance = next(n.value for n in rewards.body if isinstance(n, ast.Assign)
+                         and n.targets[0].id == "feet_clearance")
+        params = next(kw.value for kw in clearance.keywords if kw.arg == "params")
+        target = next(v for k, v in zip(params.keys, params.values)
+                      if isinstance(k, ast.Constant) and k.value == "target_height")
+        self.assertEqual(ast.literal_eval(target), 0.065)
 
     def test_multiple_reads_do_not_advance_clocks(self):
         self.step(6)

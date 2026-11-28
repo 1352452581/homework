@@ -37,14 +37,15 @@ def qualified_foot_params(mode):
         "min_stance_time": 0.08,
         "min_swing_time": 0.10,
         "min_clearance": 0.04,
+        "stand_sole_tolerance": 0.015,
     }
 
 
 def push_robot_by_velocity_curriculum(env, env_ids):
-    """Apply disturbances once the independent push curriculum enables them."""
-    if mdp.get_push_curriculum_state(env)["level"] == 0:
+    """Apply the velocity increment selected by the independent push curriculum."""
+    push_limit = mdp.get_push_velocity_limit(env)
+    if push_limit == 0.0:
         return
-    push_limit = 0.15
     mdp.push_by_setting_velocity(
         env, env_ids, velocity_range={"x": (-push_limit, push_limit), "y": (-push_limit, push_limit)}
     )
@@ -86,7 +87,7 @@ class RobotSceneCfg(InteractiveSceneCfg):
         debug_vis=False,
         mesh_prim_paths=["/World/ground"],
     )
-    contact_forces = ContactSensorCfg(prim_path="{ENV_REGEX_NS}/Robot/.*", history_length=3, track_air_time=True)
+    contact_forces = ContactSensorCfg(prim_path="{ENV_REGEX_NS}/Robot/.*", history_length=4, track_air_time=True)
     left_ground_contact = ContactSensorCfg(
         prim_path="{ENV_REGEX_NS}/Robot/left_ankle_roll_link",
         filter_prim_paths_expr=["/World/ground/terrain/mesh"],
@@ -328,9 +329,7 @@ class RewardsCfg:
         weight=0.5,
         params={
             **qualified_foot_params("gait"),
-            "period": 0.8,
-            "offset": (0.0, 0.5),
-            "threshold": 0.55,
+            "gait_mode": "alternating",
         },
     )
     prolonged_support = RewTerm(
@@ -345,6 +344,14 @@ class RewardsCfg:
             "asset_cfg": SceneEntityCfg("robot", body_names=G1_FEET, preserve_order=True),
             "sensor_names": ("left_ground_contact", "right_ground_contact"),
             "force_threshold": 30.0,
+        },
+    )
+    feet_flight = RewTerm(
+        func=mdp.feet_flight_penalty,
+        weight=-2.0,
+        params={
+            "sensor_cfg": SceneEntityCfg("contact_forces", body_names=G1_FEET, preserve_order=True),
+            "force_threshold": 1.0,
         },
     )
     feet_flat_support = RewTerm(
@@ -365,11 +372,11 @@ class RewardsCfg:
         params={
             **qualified_foot_params("clearance"),
             "std": 0.05,
-            "target_height": 0.1,
+            # Preserve the former flat-foot target: ankle 0.10 m minus sole offset 0.035 m.
+            "target_height": 0.065,
             "max_swing_time": 0.45,
             "stand_max_foot_speed": 0.05,
             "stand_max_foot_ang_speed": 0.3,
-            "stand_sole_tolerance": 0.015,
         },
     )
 
@@ -436,6 +443,7 @@ class RobotEnvCfg(ManagerBasedRLEnvCfg):
         # update sensor update periods
         # we tick all the sensors based on the smallest update period (physics update period)
         self.scene.contact_forces.update_period = self.sim.dt
+        self.scene.contact_forces.history_length = max(self.scene.contact_forces.history_length, self.decimation)
         self.scene.height_scanner.update_period = self.decimation * self.sim.dt
 
         # check if terrain levels curriculum is enabled - if so, enable curriculum for terrain generator

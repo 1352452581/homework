@@ -14,7 +14,11 @@ _CURRICULUM_STATE_ATTR = "_unitree_velocity_curriculum_state"
 _MIN_EPISODES_PER_UPDATE = 1024
 _FALL_RATE_THRESHOLD = 0.10
 _TRACKING_REWARD_RATIO = 0.80
-_VELOCITY_ERROR_RATIO = 0.25
+_VELOCITY_ERROR_RATIO = 0.35
+# Per-axis world-frame velocity increments (m/s), including disabled level 0.
+_PUSH_VELOCITY_LIMITS = (0.0, 0.15, 0.25, 0.35, 0.50)
+_PUSH_STABLE_BATCHES = 3
+_PUSH_FALL_RATE_THRESHOLD = 0.03
 _COMMAND_AXES = {
     "lin": ("lin_vel_cmd_levels", ("lin_vel_x", "lin_vel_y")),
     "ang": ("ang_vel_cmd_levels", ("ang_vel_z",)),
@@ -273,23 +277,44 @@ def get_push_curriculum_state(env: ManagerBasedRLEnv) -> dict:
 
 def set_push_curriculum_state(env: ManagerBasedRLEnv, saved: dict) -> None:
     state = dict(level=0, stable_batches=0, episodes=0, falls=0, fall_rate=0.0, full_since=None)
-    if saved.get("level") == 1 or _velocity_at_limits(env):
-        for key in ("level", "stable_batches", "episodes", "falls", "fall_rate"):
+    level = int(saved.get("level", 0))
+    if not 0 <= level < len(_PUSH_VELOCITY_LIMITS):
+        raise ValueError(f"Invalid push curriculum level {level}")
+    if level > 0 or _velocity_at_limits(env):
+        for key in ("stable_batches", "episodes", "falls", "fall_rate"):
             if key in saved:
                 state[key] = saved[key]
-    # Resume starts fresh physical episodes at the restored command range.
-    if (state["level"] == 1 or _velocity_at_limits(env)) and env.common_step_counter == 0:
-        state["full_since"] = 0
+        state["level"] = level
+        # Old level-1 checkpoints retain the same 0.15 m/s disturbance. Higher
+        # levels now restore as well; never reuse a saved process-local step clock.
+        state["full_since"] = env.common_step_counter
+    if level == len(_PUSH_VELOCITY_LIMITS) - 1:
+        state["stable_batches"] = 0
     env._push_curriculum_state = state
+
+
+def get_push_velocity_limit(env: ManagerBasedRLEnv) -> float:
+    """Return the per-axis velocity increment limit for the active push level."""
+    return _PUSH_VELOCITY_LIMITS[get_push_curriculum_state(env)["level"]]
 
 
 def push_curriculum_log(env: ManagerBasedRLEnv) -> dict:
     state = get_push_curriculum_state(env)
-    return {key: state[key] for key in ("level", "stable_batches", "fall_rate")}
+    return {
+        **{key: state[key] for key in ("level", "stable_batches", "fall_rate")},
+        "velocity_limit": _PUSH_VELOCITY_LIMITS[state["level"]],
+        "max_level": len(_PUSH_VELOCITY_LIMITS) - 1,
+        "episodes_in_batch": state["episodes"],
+    }
 
 
 def push_levels(env: ManagerBasedRLEnv, env_ids: Sequence[int] | slice) -> dict:
-    """Start push training after three stable batches at full command ranges."""
+    """Increase push strength after three stable batches; cap at the final level.
+
+    Full command ranges are required to enable the initial disturbance. At each
+    level, count only complete episodes started under that level's conditions.
+    A failed batch clears the consecutive success count without downgrading.
+    """
     state = get_push_curriculum_state(env)
     ids = _completed_env_ids(env, env_ids)
     if state["level"] == 0:
@@ -309,10 +334,12 @@ def push_levels(env: ManagerBasedRLEnv, env_ids: Sequence[int] | slice) -> dict:
     if state["episodes"] >= _MIN_EPISODES_PER_UPDATE:
         state["fall_rate"] = state["falls"] / state["episodes"]
         state.update(episodes=0, falls=0)
-        if state["level"] == 0:
-            state["stable_batches"] = state["stable_batches"] + 1 if state["fall_rate"] <= 0.03 else 0
-            if state["stable_batches"] == 3:
-                state.update(level=1, stable_batches=0, full_since=env.common_step_counter)
+        if state["level"] < len(_PUSH_VELOCITY_LIMITS) - 1:
+            state["stable_batches"] = (
+                state["stable_batches"] + 1 if state["fall_rate"] <= _PUSH_FALL_RATE_THRESHOLD else 0
+            )
+            if state["stable_batches"] >= _PUSH_STABLE_BATCHES:
+                state.update(level=state["level"] + 1, stable_batches=0, full_since=env.common_step_counter)
     env._push_curriculum_state = state
     return push_curriculum_log(env)
 
