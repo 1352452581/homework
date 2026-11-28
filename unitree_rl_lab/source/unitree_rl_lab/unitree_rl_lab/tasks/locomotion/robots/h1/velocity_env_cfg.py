@@ -1,7 +1,6 @@
 import math
 
 import isaaclab.sim as sim_utils
-import isaaclab.terrains as terrain_gen
 from isaaclab.assets import ArticulationCfg, AssetBaseCfg
 from isaaclab.envs import ManagerBasedRLEnvCfg
 from isaaclab.managers import CurriculumTermCfg as CurrTerm
@@ -20,29 +19,7 @@ from isaaclab.utils.noise import AdditiveUniformNoiseCfg as Unoise
 
 from unitree_rl_lab.assets.robots.unitree import UNITREE_H1_CFG as ROBOT_CFG
 from unitree_rl_lab.tasks.locomotion import mdp
-
-H1_TERRAIN_CFG = terrain_gen.TerrainGeneratorCfg(
-    seed=42,
-    size=(8.0, 8.0),
-    border_width=20.0,
-    num_rows=9,
-    num_cols=21,
-    horizontal_scale=0.1,
-    vertical_scale=0.005,
-    slope_threshold=0.75,
-    difficulty_range=(0.0, 1.0),
-    use_cache=False,
-    sub_terrains={
-        "flat": terrain_gen.MeshPlaneTerrainCfg(proportion=0.30),
-        "slope": terrain_gen.HfPyramidSlopedTerrainCfg(
-            proportion=0.35, slope_range=(0.0, 0.15), platform_width=1.4
-        ),
-        "inverted_slope": terrain_gen.HfInvertedPyramidSlopedTerrainCfg(
-            proportion=0.20, slope_range=(0.0, 0.15), platform_width=1.4
-        ),
-        "waves": terrain_gen.HfWaveTerrainCfg(proportion=0.15, amplitude_range=(0.0, 0.06), num_waves=3),
-    },
-)
+from unitree_rl_lab.tasks.locomotion.terrains import VELOCITY_CURRICULUM_TERRAIN_CFG
 
 
 @configclass
@@ -53,7 +30,7 @@ class RobotSceneCfg(InteractiveSceneCfg):
     terrain = TerrainImporterCfg(
         prim_path="/World/ground",
         terrain_type="generator",  # "plane", "generator"
-        terrain_generator=H1_TERRAIN_CFG,
+        terrain_generator=VELOCITY_CURRICULUM_TERRAIN_CFG.copy(),
         max_init_terrain_level=0,
         collision_group=-1,
         physics_material=sim_utils.RigidBodyMaterialCfg(
@@ -180,7 +157,7 @@ class CommandsCfg:
             lin_vel_x=(-0.1, 0.1), lin_vel_y=(-0.1, 0.1), ang_vel_z=(-0.1, 0.1)
         ),
         limit_ranges=mdp.UniformLevelVelocityCommandCfg.Ranges(
-            lin_vel_x=(-0.3, 1.0), lin_vel_y=(-0.3, 0.3), ang_vel_z=(-0.5, 0.5)
+            lin_vel_x=(-0.3, 0.7), lin_vel_y=(-0.3, 0.3), ang_vel_z=(-0.5, 0.5)
         ),
     )
 
@@ -250,9 +227,9 @@ class RewardsCfg:
 
     # -- task
     track_lin_vel_xy = RewTerm(
-        func=mdp.track_lin_vel_xy_yaw_frame_exp,
-        weight=1.5,
-        params={"command_name": "base_velocity", "std": math.sqrt(0.25)},
+        func=mdp.track_lin_vel_xy_yaw_frame_dynamic_std_exp,
+        weight=5.0,
+        params={"command_name": "base_velocity", "std": 0.5, "high_speed_std": 0.35},
     )
     track_ang_vel_z = RewTerm(
         func=mdp.track_ang_vel_z_exp, weight=0.5, params={"command_name": "base_velocity", "std": math.sqrt(0.25)}
@@ -264,7 +241,7 @@ class RewardsCfg:
     base_linear_velocity = RewTerm(func=mdp.lin_vel_z_l2, weight=-2.0)
     base_angular_velocity = RewTerm(func=mdp.ang_vel_xy_l2, weight=-0.5)
     joint_acc = RewTerm(func=mdp.joint_acc_l2, weight=-2.5e-7)
-    action_rate = RewTerm(func=mdp.action_rate_l2, weight=-0.05)
+    action_rate = RewTerm(func=mdp.action_rate_l2, weight=-0.055)
     dof_pos_limits = RewTerm(func=mdp.joint_pos_limits, weight=-5.0)
 
     joint_deviation_arms = RewTerm(
@@ -314,7 +291,7 @@ class RewardsCfg:
     )
     feet_slide = RewTerm(
         func=mdp.feet_slide,
-        weight=-0.2,
+        weight=-0.22,
         params={
             "asset_cfg": SceneEntityCfg("robot", body_names=".*ankle.*"),
             "sensor_cfg": SceneEntityCfg("contact_forces", body_names=".*ankle.*"),
@@ -329,6 +306,7 @@ class RewardsCfg:
             "asset_cfg": SceneEntityCfg("robot", body_names=".*ankle.*"),
             "sensor_cfg": SceneEntityCfg("contact_forces", body_names=".*ankle.*"),
             "terrain_sensor_cfg": SceneEntityCfg("height_scanner"),
+            "require_single_support": True,
         },
     )
     feet_contact_forces = RewTerm(

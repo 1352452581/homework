@@ -1,8 +1,10 @@
 from __future__ import annotations
 
-import torch
 from collections.abc import Sequence
+from math import isclose
 from typing import TYPE_CHECKING
+
+import torch
 
 if TYPE_CHECKING:
     from isaaclab.envs import ManagerBasedRLEnv
@@ -12,8 +14,21 @@ _CURRICULUM_STATE_ATTR = "_unitree_velocity_curriculum_state"
 _MIN_EPISODES_PER_UPDATE = 1024
 _FALL_RATE_THRESHOLD = 0.10
 _TRACKING_REWARD_RATIO = 0.80
-_LIN_VEL_ERROR_THRESHOLD = 0.25
-_ANG_VEL_ERROR_THRESHOLD = 0.50
+_VELOCITY_ERROR_RATIO = 0.35
+# Per-axis world-frame velocity increments (m/s), including disabled level 0.
+_PUSH_VELOCITY_LIMITS = (0.0, 0.15, 0.25, 0.35, 0.50)
+_PUSH_STABLE_BATCHES = 3
+_PUSH_FALL_RATE_THRESHOLD = 0.03
+_COMMAND_AXES = {
+    "lin": ("lin_vel_cmd_levels", ("lin_vel_x", "lin_vel_y")),
+    "ang": ("ang_vel_cmd_levels", ("ang_vel_z",)),
+}
+
+
+def active_command_curriculum_axes(env: ManagerBasedRLEnv) -> tuple[str, ...]:
+    manager = getattr(env, "curriculum_manager", None)
+    terms = manager.active_terms if manager is not None else ()
+    return tuple(axis for axis, (term, _) in _COMMAND_AXES.items() if term in terms)
 
 
 def _as_env_ids(env: ManagerBasedRLEnv, env_ids: Sequence[int] | slice) -> torch.Tensor:
@@ -54,51 +69,54 @@ def _get_state(env: ManagerBasedRLEnv) -> dict:
     return state
 
 
+def get_lin_vel_curriculum_update_count(env: ManagerBasedRLEnv) -> int:
+    """Return the number of successful linear command range expansions."""
+    return int(_get_state(env)["lin_update_count"])
+
+
 def get_command_curriculum_state(env: ManagerBasedRLEnv) -> dict:
-    """Return a checkpoint-safe copy of the command curriculum state."""
+    """Take a checkpoint-safe snapshot of the enabled command curricula."""
     state = _get_state(env)
-    return {
-        "lin_vel_x": list(state["lin_vel_x"]),
-        "lin_vel_y": list(state["lin_vel_y"]),
-        "ang_vel_z": list(state["ang_vel_z"]),
-        "lin_update_count": int(state["lin_update_count"]),
-        "ang_update_count": int(state["ang_update_count"]),
-        "lin_stats": dict(state["lin_stats"]),
-        "ang_stats": dict(state["ang_stats"]),
-    }
+    cfg = env.command_manager.get_term("base_velocity").cfg
+    saved = {"limit_ranges": {}, "track_xy_in_yaw_frame": getattr(cfg, "track_xy_in_yaw_frame", False)}
+    for axis in active_command_curriculum_axes(env):
+        _, names = _COMMAND_AXES[axis]
+        for name in names:
+            saved[name] = list(getattr(cfg.ranges, name))
+            saved["limit_ranges"][name] = list(getattr(cfg.limit_ranges, name))
+        saved[f"{axis}_update_count"] = int(state[f"{axis}_update_count"])
+        saved[f"{axis}_stats"] = dict(state[f"{axis}_stats"])
+    return saved
 
 
-def set_command_curriculum_state(env: ManagerBasedRLEnv, saved_state: dict, *, resample: bool = True) -> None:
-    """Restore command ranges and counters before resumed learning starts."""
+def set_command_curriculum_state(env: ManagerBasedRLEnv, saved_state: dict) -> None:
+    """Restore enabled axes within the current configuration's limits."""
     state = _get_state(env)
     command_term = env.command_manager.get_term("base_velocity")
-    ranges = command_term.cfg.ranges
-    limits = command_term.cfg.limit_ranges
+    for axis in active_command_curriculum_axes(env):
+        _, names = _COMMAND_AXES[axis]
+        range_changed = False
+        for name in names:
+            if name not in saved_state:
+                continue
+            lower, upper = getattr(command_term.cfg.limit_ranges, name)
+            original = [float(value) for value in saved_state[name]]
+            values = sorted(max(lower, min(upper, value)) for value in original)
+            range_changed |= any(not isclose(a, b, rel_tol=0.0, abs_tol=1e-7) for a, b in zip(original, values))
+            _apply_range_to_cfg(command_term, state, name, *values)
 
-    for name, lower, upper in (
-        ("lin_vel_x", limits.lin_vel_x[0], limits.lin_vel_x[1]),
-        ("lin_vel_y", limits.lin_vel_y[0], limits.lin_vel_y[1]),
-        ("ang_vel_z", limits.ang_vel_z[0], limits.ang_vel_z[1]),
-    ):
-        if name not in saved_state or len(saved_state[name]) != 2:
-            continue
-        values = [max(float(lower), min(float(upper), float(value))) for value in saved_state[name]]
-        values.sort()
-        state[name] = values
-        setattr(ranges, name, values)
-
-    # The environment performs an initial reset before the runner loads the
-    # checkpoint. Resample immediately so the first resumed commands use the
-    # restored ranges instead of the configuration defaults.
-    if resample:
-        all_env_ids = torch.arange(env.num_envs, device=env.device)
-        command_term._resample(all_env_ids)
-
-    state["lin_update_count"] = int(saved_state.get("lin_update_count", state["lin_update_count"]))
-    state["ang_update_count"] = int(saved_state.get("ang_update_count", state["ang_update_count"]))
-    for stats_name in ("lin_stats", "ang_stats"):
+        count_name = f"{axis}_update_count"
+        stats_name = f"{axis}_stats"
+        state[count_name] = int(saved_state.get(count_name, state[count_name]))
         if isinstance(saved_state.get(stats_name), dict):
             state[stats_name].update({key: float(value) for key, value in saved_state[stats_name].items()})
+        frame_changed = axis == "lin" and saved_state.get("track_xy_in_yaw_frame", False) != getattr(
+            command_term.cfg, "track_xy_in_yaw_frame", False
+        )
+        if range_changed or frame_changed:
+            # Keep the last reported batch, but discard pending samples from the old setup.
+            for key in ("episodes", "reward_sum", "tracking_error_sum", "fall_sum"):
+                state[stats_name][key] = 0.0
 
 
 def _apply_range_to_cfg(command_term, state: dict, name: str, lower: float, upper: float) -> None:
@@ -107,23 +125,36 @@ def _apply_range_to_cfg(command_term, state: dict, name: str, lower: float, uppe
     setattr(command_term.cfg.ranges, name, values)
 
 
-def _curriculum_log(state: dict, stats_name: str) -> dict[str, torch.Tensor]:
-    stats = state[stats_name]
-    return {
-        "lin_vel_x_min": torch.tensor(state["lin_vel_x"][0]),
-        "lin_vel_x_max": torch.tensor(state["lin_vel_x"][1]),
-        "lin_vel_y_min": torch.tensor(state["lin_vel_y"][0]),
-        "lin_vel_y_max": torch.tensor(state["lin_vel_y"][1]),
-        "ang_vel_z_min": torch.tensor(state["ang_vel_z"][0]),
-        "ang_vel_z_max": torch.tensor(state["ang_vel_z"][1]),
-        "update_count": torch.tensor(
-            state["lin_update_count"] if stats_name == "lin_stats" else state["ang_update_count"],
-            dtype=torch.float32,
-        ),
-        "mean_tracking_reward": torch.tensor(stats["last_reward"], dtype=torch.float32),
-        "mean_tracking_error": torch.tensor(stats["last_tracking_error"], dtype=torch.float32),
-        "fall_rate": torch.tensor(stats["last_fall_rate"], dtype=torch.float32),
+def _curriculum_log(state: dict, axis: str) -> dict[str, float]:
+    stats = state[f"{axis}_stats"]
+    log = {
+        "update_count": state[f"{axis}_update_count"],
+        "mean_tracking_reward": stats["last_reward"],
+        "mean_tracking_error": stats["last_tracking_error"],
+        "fall_rate": stats["last_fall_rate"],
     }
+    for name in _COMMAND_AXES[axis][1]:
+        log[f"{name}_min"], log[f"{name}_max"] = state[name]
+    return log
+
+
+def command_curriculum_log(env: ManagerBasedRLEnv) -> dict[str, float]:
+    """Use the same state for the iteration log and the checkpoint."""
+    state = get_command_curriculum_state(env)
+    return {
+        f"Curriculum/{_COMMAND_AXES[axis][0]}/{name}": value
+        for axis in active_command_curriculum_axes(env)
+        for name, value in _curriculum_log(state, axis).items()
+    }
+
+
+def _completed_env_ids(env: ManagerBasedRLEnv, env_ids: Sequence[int] | slice) -> torch.Tensor:
+    ids = _as_env_ids(env, env_ids)
+    if env.common_step_counter == 0:
+        return ids[:0]
+    # Explicit resets (including resume) must not count as completed episodes.
+    finished = env.reset_buf[ids] & (env.episode_length_buf[ids] > 0)
+    return ids[finished]
 
 
 def _update_axis(
@@ -134,14 +165,11 @@ def _update_axis(
     reward_term_name: str,
     metric_name: str,
     range_names: tuple[str, ...],
-    error_threshold: float,
-) -> dict[str, torch.Tensor]:
+) -> dict[str, float]:
     state = _get_state(env)
     stats = state[f"{axis}_stats"]
-    ids = _as_env_ids(env, env_ids)
-
-    # The first reset happens before any episode has produced statistics.
-    if env.common_step_counter > 0 and ids.numel() > 0:
+    ids = _completed_env_ids(env, env_ids)
+    if ids.numel() > 0:
         command_term = env.command_manager.get_term("base_velocity")
         reward_sum = env.reward_manager._episode_sums[reward_term_name][ids]
         episode_reward = reward_sum / env.max_episode_length_s
@@ -168,40 +196,43 @@ def _update_axis(
         stats["last_tracking_error"] = mean_error
         stats["last_fall_rate"] = mean_fall_rate
 
-        reward_weight = float(env.reward_manager.get_term_cfg(reward_term_name).weight)
-        ready = (
-            mean_reward > reward_weight * _TRACKING_REWARD_RATIO
-            and mean_error < error_threshold
-            and mean_fall_rate < _FALL_RATE_THRESHOLD
-        )
+        ranges = env.command_manager.get_term("base_velocity").cfg.ranges
+        # Match the XY vector norm (or yaw absolute error) used by the metrics.
+        max_speed = sum(max(abs(v) for v in getattr(ranges, name)) ** 2 for name in range_names) ** 0.5
+        error_threshold = _VELOCITY_ERROR_RATIO * max_speed
+        error_ok = mean_error <= error_threshold or isclose(mean_error, error_threshold, abs_tol=1e-8)
+        ready = error_ok and mean_fall_rate < _FALL_RATE_THRESHOLD
+        # Linear tracking uses a command-dependent std, so its reward is logged only.
+        if ready and axis == "ang":
+            reward_weight = float(env.reward_manager.get_term_cfg(reward_term_name).weight)
+            ready = mean_reward > reward_weight * _TRACKING_REWARD_RATIO
 
         if ready:
             command_term = env.command_manager.get_term("base_velocity")
             limits = command_term.cfg.limit_ranges
+            changed = False
             for range_name in range_names:
-                current = getattr(command_term.cfg.ranges, range_name)
-                limit = getattr(limits, range_name)
-                new_range = torch.clamp(
-                    torch.tensor(current, device=env.device) + torch.tensor([-0.1, 0.1], device=env.device),
-                    float(limit[0]),
-                    float(limit[1]),
-                ).tolist()
-                _apply_range_to_cfg(command_term, state, range_name, new_range[0], new_range[1])
-            state[f"{axis}_update_count"] += 1
+                lower, upper = getattr(command_term.cfg.ranges, range_name)
+                min_limit, max_limit = getattr(limits, range_name)
+                new_lower, new_upper = max(min_limit, lower - 0.1), min(max_limit, upper + 0.1)
+                _apply_range_to_cfg(command_term, state, range_name, new_lower, new_upper)
+                changed |= new_lower < lower - 1e-7 or new_upper > upper + 1e-7
+            if changed:
+                state[f"{axis}_update_count"] += 1
 
         stats["episodes"] = 0.0
         stats["reward_sum"] = 0.0
         stats["tracking_error_sum"] = 0.0
         stats["fall_sum"] = 0.0
 
-    return _curriculum_log(state, f"{axis}_stats")
+    return _curriculum_log(state, axis)
 
 
 def lin_vel_cmd_levels(
     env: ManagerBasedRLEnv,
     env_ids: Sequence[int],
     reward_term_name: str = "track_lin_vel_xy",
-) -> dict[str, torch.Tensor]:
+) -> dict[str, float]:
     """Increase linear command ranges only after a stable batch of episodes."""
     return _update_axis(
         env,
@@ -210,7 +241,6 @@ def lin_vel_cmd_levels(
         reward_term_name=reward_term_name,
         metric_name="error_vel_xy",
         range_names=("lin_vel_x", "lin_vel_y"),
-        error_threshold=_LIN_VEL_ERROR_THRESHOLD,
     )
 
 
@@ -218,7 +248,7 @@ def ang_vel_cmd_levels(
     env: ManagerBasedRLEnv,
     env_ids: Sequence[int],
     reward_term_name: str = "track_ang_vel_z",
-) -> dict[str, torch.Tensor]:
+) -> dict[str, float]:
     """Increase angular command range only after a stable batch of episodes."""
     return _update_axis(
         env,
@@ -227,23 +257,113 @@ def ang_vel_cmd_levels(
         reward_term_name=reward_term_name,
         metric_name="error_vel_yaw",
         range_names=("ang_vel_z",),
-        error_threshold=_ANG_VEL_ERROR_THRESHOLD,
     )
+
+
+def _velocity_at_limits(env: ManagerBasedRLEnv) -> bool:
+    cfg = env.command_manager.get_term("base_velocity").cfg
+    return all(
+        isclose(value, limit, rel_tol=0.0, abs_tol=1e-7)
+        for axis in ("lin_vel_x", "lin_vel_y", "ang_vel_z")
+        for value, limit in zip(getattr(cfg.ranges, axis), getattr(cfg.limit_ranges, axis))
+    )
+
+
+def get_push_curriculum_state(env: ManagerBasedRLEnv) -> dict:
+    if not hasattr(env, "_push_curriculum_state"):
+        set_push_curriculum_state(env, {})
+    return dict(env._push_curriculum_state)
+
+
+def set_push_curriculum_state(env: ManagerBasedRLEnv, saved: dict) -> None:
+    state = dict(level=0, stable_batches=0, episodes=0, falls=0, fall_rate=0.0, full_since=None)
+    level = int(saved.get("level", 0))
+    if not 0 <= level < len(_PUSH_VELOCITY_LIMITS):
+        raise ValueError(f"Invalid push curriculum level {level}")
+    if level > 0 or _velocity_at_limits(env):
+        for key in ("stable_batches", "episodes", "falls", "fall_rate"):
+            if key in saved:
+                state[key] = saved[key]
+        state["level"] = level
+        # Old level-1 checkpoints retain the same 0.15 m/s disturbance. Higher
+        # levels now restore as well; never reuse a saved process-local step clock.
+        state["full_since"] = env.common_step_counter
+    if level == len(_PUSH_VELOCITY_LIMITS) - 1:
+        state["stable_batches"] = 0
+    env._push_curriculum_state = state
+
+
+def get_push_velocity_limit(env: ManagerBasedRLEnv) -> float:
+    """Return the per-axis velocity increment limit for the active push level."""
+    return _PUSH_VELOCITY_LIMITS[get_push_curriculum_state(env)["level"]]
+
+
+def push_curriculum_log(env: ManagerBasedRLEnv) -> dict:
+    state = get_push_curriculum_state(env)
+    return {
+        **{key: state[key] for key in ("level", "stable_batches", "fall_rate")},
+        "velocity_limit": _PUSH_VELOCITY_LIMITS[state["level"]],
+        "max_level": len(_PUSH_VELOCITY_LIMITS) - 1,
+        "episodes_in_batch": state["episodes"],
+    }
+
+
+def push_levels(env: ManagerBasedRLEnv, env_ids: Sequence[int] | slice) -> dict:
+    """Increase push strength after three stable batches; cap at the final level.
+
+    Full command ranges are required to enable the initial disturbance. At each
+    level, count only complete episodes started under that level's conditions.
+    A failed batch clears the consecutive success count without downgrading.
+    """
+    state = get_push_curriculum_state(env)
+    ids = _completed_env_ids(env, env_ids)
+    if state["level"] == 0:
+        if not _velocity_at_limits(env):
+            state.update(full_since=None, episodes=0, falls=0, stable_batches=0, fall_rate=0.0)
+            ids = ids[:0]
+        else:
+            if state["full_since"] is None:
+                state["full_since"] = env.common_step_counter
+    if state["full_since"] is not None:
+        # Count only episodes started under the current speed and push conditions.
+        elapsed = env.common_step_counter - state["full_since"]
+        ids = ids[env.episode_length_buf[ids] <= elapsed]
+    if ids.numel():
+        state["episodes"] += ids.numel()
+        state["falls"] += int(env.termination_manager.terminated[ids].sum().item())
+    if state["episodes"] >= _MIN_EPISODES_PER_UPDATE:
+        state["fall_rate"] = state["falls"] / state["episodes"]
+        state.update(episodes=0, falls=0)
+        if state["level"] < len(_PUSH_VELOCITY_LIMITS) - 1:
+            state["stable_batches"] = (
+                state["stable_batches"] + 1 if state["fall_rate"] <= _PUSH_FALL_RATE_THRESHOLD else 0
+            )
+            if state["stable_batches"] >= _PUSH_STABLE_BATCHES:
+                state.update(level=state["level"] + 1, stable_batches=0, full_since=env.common_step_counter)
+    env._push_curriculum_state = state
+    return push_curriculum_log(env)
 
 
 def terrain_levels_tracking(env: ManagerBasedRLEnv, env_ids: Sequence[int] | slice) -> torch.Tensor:
     """Change terrain after an episode based on tracking each active command."""
     terrain = env.scene.terrain
-    ids = _as_env_ids(env, env_ids)
-    # Manager resets at startup and after checkpoint restoration are not completed episodes.
-    if env.common_step_counter > 0 and ids.numel() > 0:
+    ids = _completed_env_ids(env, env_ids)
+    if ids.numel() > 0:
         command = env.command_manager.get_term("base_velocity")
-        active = command.active_steps[ids] >= round(2.0 / env.step_dt)
-        error = command.active_error_sum[ids] / command.active_target_sum[ids].clamp_min(1e-6)
+        command.record_episode_end(ids)
+        active_steps = command.active_steps[ids]
+        active = active_steps >= round(2.0 / env.step_dt)
+        error_sum = command.active_error_sum[ids]
+        target_sum = command.active_target_sum[ids]
+        good_limit = 0.7 * target_sum
+        poor_limit = 1.1 * target_sum
+        # Convert the yaw tolerance floors in rad/s to cumulative error limits.
+        good_limit[:, 1] = torch.maximum(good_limit[:, 1], 0.25 * active_steps[:, 1])
+        poor_limit[:, 1] = torch.maximum(poor_limit[:, 1], 0.35 * active_steps[:, 1])
         terminated = env.termination_manager.terminated[ids]
         timed_out = env.termination_manager.time_outs[ids]
-        good = active.any(dim=1) & ((error <= 0.7) | ~active).all(dim=1)
-        poor = ((error > 1.1) & active).any(dim=1)
+        good = active.any(dim=1) & ((error_sum <= good_limit) | ~active).all(dim=1)
+        poor = ((error_sum > poor_limit) & active).any(dim=1)
         move_up = timed_out & ~terminated & good
         move_down = terminated | (timed_out & poor)
         terrain.update_env_origins(ids, move_up, move_down)

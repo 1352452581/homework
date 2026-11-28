@@ -1,7 +1,6 @@
 import math
 
 import isaaclab.sim as sim_utils
-import isaaclab.terrains as terrain_gen
 from isaaclab.assets import ArticulationCfg, AssetBaseCfg
 from isaaclab.envs import ManagerBasedRLEnvCfg
 from isaaclab.managers import CurriculumTermCfg as CurrTerm
@@ -20,21 +19,36 @@ from isaaclab.utils.noise import AdditiveUniformNoiseCfg as Unoise
 
 from unitree_rl_lab.assets.robots.unitree import UNITREE_G1_29DOF_CFG as ROBOT_CFG
 from unitree_rl_lab.tasks.locomotion import mdp
+from unitree_rl_lab.tasks.locomotion.terrains import VELOCITY_CURRICULUM_TERRAIN_CFG
 
-COBBLESTONE_ROAD_CFG = terrain_gen.TerrainGeneratorCfg(
-    size=(8.0, 8.0),
-    border_width=20.0,
-    num_rows=9,
-    num_cols=21,
-    horizontal_scale=0.1,
-    vertical_scale=0.005,
-    slope_threshold=0.75,
-    difficulty_range=(0.0, 1.0),
-    use_cache=False,
-    sub_terrains={
-        "flat": terrain_gen.MeshPlaneTerrainCfg(proportion=0.5),
-    },
-)
+G1_FEET = ("left_ankle_roll_link", "right_ankle_roll_link")
+
+
+def qualified_foot_params(mode):
+    """Use identical contact qualification for all three G1 foot rewards."""
+    return {
+        "mode": mode,
+        "sensor_cfg": SceneEntityCfg("contact_forces", body_names=G1_FEET, preserve_order=True),
+        "asset_cfg": SceneEntityCfg("robot", body_names=G1_FEET, preserve_order=True),
+        "terrain_sensor_cfg": SceneEntityCfg("height_scanner"),
+        "command_name": "base_velocity",
+        "command_threshold": 0.03,
+        "load_force": 30.0,
+        "min_stance_time": 0.08,
+        "min_swing_time": 0.10,
+        "min_clearance": 0.04,
+        "stand_sole_tolerance": 0.015,
+    }
+
+
+def push_robot_by_velocity_curriculum(env, env_ids):
+    """Apply the velocity increment selected by the independent push curriculum."""
+    push_limit = mdp.get_push_velocity_limit(env)
+    if push_limit == 0.0:
+        return
+    mdp.push_by_setting_velocity(
+        env, env_ids, velocity_range={"x": (-push_limit, push_limit), "y": (-push_limit, push_limit)}
+    )
 
 
 @configclass
@@ -45,8 +59,8 @@ class RobotSceneCfg(InteractiveSceneCfg):
     terrain = TerrainImporterCfg(
         prim_path="/World/ground",
         terrain_type="generator",  # "plane", "generator"
-        terrain_generator=COBBLESTONE_ROAD_CFG,  # None, ROUGH_TERRAINS_CFG
-        max_init_terrain_level=COBBLESTONE_ROAD_CFG.num_rows - 1,
+        terrain_generator=VELOCITY_CURRICULUM_TERRAIN_CFG.copy(),
+        max_init_terrain_level=0,
         collision_group=-1,
         physics_material=sim_utils.RigidBodyMaterialCfg(
             friction_combine_mode="multiply",
@@ -73,7 +87,14 @@ class RobotSceneCfg(InteractiveSceneCfg):
         debug_vis=False,
         mesh_prim_paths=["/World/ground"],
     )
-    contact_forces = ContactSensorCfg(prim_path="{ENV_REGEX_NS}/Robot/.*", history_length=3, track_air_time=True)
+    contact_forces = ContactSensorCfg(prim_path="{ENV_REGEX_NS}/Robot/.*", history_length=4, track_air_time=True)
+    left_ground_contact = ContactSensorCfg(
+        prim_path="{ENV_REGEX_NS}/Robot/left_ankle_roll_link",
+        filter_prim_paths_expr=["/World/ground/terrain/mesh"],
+        track_contact_points=True,
+        max_contact_data_count_per_prim=16,
+    )
+    right_ground_contact = left_ground_contact.replace(prim_path="{ENV_REGEX_NS}/Robot/right_ankle_roll_link")
     # lights
     sky_light = AssetBaseCfg(
         prim_path="/World/skyLight",
@@ -149,10 +170,9 @@ class EventCfg:
 
     # interval
     push_robot = EventTerm(
-        func=mdp.push_by_setting_velocity,
+        func=push_robot_by_velocity_curriculum,
         mode="interval",
-        interval_range_s=(5.0, 5.0),
-        params={"velocity_range": {"x": (-0.5, 0.5), "y": (-0.5, 0.5)}},
+        interval_range_s=(5.0, 8.0),
     )
 
 
@@ -160,10 +180,12 @@ class EventCfg:
 class CommandsCfg:
     """Command specifications for the MDP."""
 
-    base_velocity = mdp.UniformLevelVelocityCommandCfg(
+    base_velocity = mdp.EpisodeVelocityCommandCfg(
         asset_name="robot",
-        resampling_time_range=(10.0, 10.0),
-        rel_standing_envs=0.02,
+        resampling_time_range=(5.0, 10.0),
+        segment_durations_s=(5.0, 5.0, 10.0),
+        track_xy_in_yaw_frame=True,
+        rel_standing_envs=0.05,
         rel_heading_envs=1.0,
         heading_command=False,
         debug_vis=True,
@@ -240,19 +262,21 @@ class RewardsCfg:
 
     # -- task
     track_lin_vel_xy = RewTerm(
-        func=mdp.track_lin_vel_xy_yaw_frame_exp,
-        weight=1.0,
-        params={"command_name": "base_velocity", "std": math.sqrt(0.25)},
+        func=mdp.track_lin_vel_xy_yaw_frame_dynamic_std_exp,
+        weight=3.0,
+        params={"command_name": "base_velocity", "std": 0.5, "high_speed_std": 0.35, "progress_weight": 0.5},
     )
     track_ang_vel_z = RewTerm(
-        func=mdp.track_ang_vel_z_exp, weight=0.5, params={"command_name": "base_velocity", "std": math.sqrt(0.25)}
+        func=mdp.track_ang_vel_z_exp, weight=0.3, params={"command_name": "base_velocity", "std": math.sqrt(0.25)}
     )
 
-    alive = RewTerm(func=mdp.is_alive, weight=0.15)
+    alive = RewTerm(func=mdp.is_alive, weight=2)
+    termination_penalty = RewTerm(func=mdp.is_terminated, weight=-200.0)
 
     # -- base
     base_linear_velocity = RewTerm(func=mdp.lin_vel_z_l2, weight=-2.0)
     base_angular_velocity = RewTerm(func=mdp.ang_vel_xy_l2, weight=-0.05)
+    yaw_rate_error = RewTerm(func=mdp.yaw_rate_error_l2, weight=-1.0, params={"command_name": "base_velocity"})
     joint_vel = RewTerm(func=mdp.joint_vel_l2, weight=-0.001)
     joint_acc = RewTerm(func=mdp.joint_acc_l2, weight=-2.5e-7)
     action_rate = RewTerm(func=mdp.action_rate_l2, weight=-0.05)
@@ -293,36 +317,66 @@ class RewardsCfg:
 
     # -- robot
     flat_orientation_l2 = RewTerm(func=mdp.flat_orientation_l2, weight=-5.0)
-    base_height = RewTerm(func=mdp.base_height_l2, weight=-10, params={"target_height": 0.78})
+    base_height = RewTerm(
+        func=mdp.base_height_l2,
+        weight=-10,
+        params={"target_height": 0.78, "sensor_cfg": SceneEntityCfg("height_scanner")},
+    )
 
     # -- feet
     gait = RewTerm(
-        func=mdp.feet_gait,
+        func=mdp.QualifiedFootReward,
         weight=0.5,
         params={
-            "period": 0.8,
-            "offset": [0.0, 0.5],
-            "threshold": 0.55,
-            "command_name": "base_velocity",
-            "sensor_cfg": SceneEntityCfg("contact_forces", body_names=".*ankle_roll.*"),
+            **qualified_foot_params("gait"),
+            "gait_mode": "alternating",
         },
     )
+    prolonged_support = RewTerm(
+        func=mdp.QualifiedFootReward,
+        weight=-1.0,
+        params={**qualified_foot_params("prolonged_support"), "max_duration": 0.6},
+    )
     feet_slide = RewTerm(
-        func=mdp.feet_slide,
+        func=mdp.ground_contact_slip,
         weight=-0.2,
         params={
-            "asset_cfg": SceneEntityCfg("robot", body_names=".*ankle_roll.*"),
-            "sensor_cfg": SceneEntityCfg("contact_forces", body_names=".*ankle_roll.*"),
+            "asset_cfg": SceneEntityCfg("robot", body_names=G1_FEET, preserve_order=True),
+            "sensor_names": ("left_ground_contact", "right_ground_contact"),
+            "force_threshold": 30.0,
+        },
+    )
+    feet_flight = RewTerm(
+        func=mdp.feet_flight_penalty,
+        weight=-2.0,
+        params={
+            "sensor_cfg": SceneEntityCfg("contact_forces", body_names=G1_FEET, preserve_order=True),
+            "force_threshold": 1.0,
+        },
+    )
+    feet_flat_support = RewTerm(
+        func=mdp.loaded_foot_edge_penalty,
+        weight=-1.0,
+        params={
+            "asset_cfg": SceneEntityCfg("robot", body_names=G1_FEET, preserve_order=True),
+            "sensor_cfg": SceneEntityCfg("contact_forces", body_names=G1_FEET, preserve_order=True),
+            "terrain_sensor_cfg": SceneEntityCfg("height_scanner"),
+            "load_force": 30.0,
+            "clearance_tolerance": 0.015,
+            "clearance_scale": 0.05,
         },
     )
     feet_clearance = RewTerm(
-        func=mdp.foot_clearance_reward,
+        func=mdp.QualifiedFootReward,
         weight=1.0,
         params={
+            **qualified_foot_params("clearance"),
             "std": 0.05,
-            "target_height": 0.1,
-            "asset_cfg": SceneEntityCfg("robot", body_names=".*ankle_roll.*"),
-            "sensor_cfg": SceneEntityCfg("contact_forces", body_names=".*ankle_roll.*"),
+            # Preserve the former flat-foot target: ankle 0.10 m minus sole offset 0.035 m.
+            "target_height": 0.065,
+            "max_swing_time": 0.45,
+            "stand_max_foot_speed": 0.05,
+            "stand_max_foot_ang_speed": 0.3,
         },
     )
 
@@ -342,7 +396,10 @@ class TerminationsCfg:
     """Termination terms for the MDP."""
 
     time_out = DoneTerm(func=mdp.time_out, time_out=True)
-    base_height = DoneTerm(func=mdp.root_height_below_minimum, params={"minimum_height": 0.2})
+    base_height = DoneTerm(
+        func=mdp.root_clearance_below_minimum,
+        params={"minimum_height": 0.2, "sensor_cfg": SceneEntityCfg("height_scanner")},
+    )
     bad_orientation = DoneTerm(func=mdp.bad_orientation, params={"limit_angle": 0.8})
 
 
@@ -350,8 +407,10 @@ class TerminationsCfg:
 class CurriculumCfg:
     """Curriculum terms for the MDP."""
 
-    terrain_levels = CurrTerm(func=mdp.terrain_levels_vel)
+    terrain_levels = CurrTerm(func=mdp.terrain_levels_tracking)
     lin_vel_cmd_levels = CurrTerm(mdp.lin_vel_cmd_levels)
+    ang_vel_cmd_levels = CurrTerm(mdp.ang_vel_cmd_levels)
+    push_levels = CurrTerm(mdp.push_levels)
 
 
 @configclass
@@ -384,6 +443,7 @@ class RobotEnvCfg(ManagerBasedRLEnvCfg):
         # update sensor update periods
         # we tick all the sensors based on the smallest update period (physics update period)
         self.scene.contact_forces.update_period = self.sim.dt
+        self.scene.contact_forces.history_length = max(self.scene.contact_forces.history_length, self.decimation)
         self.scene.height_scanner.update_period = self.decimation * self.sim.dt
 
         # check if terrain levels curriculum is enabled - if so, enable curriculum for terrain generator

@@ -386,7 +386,11 @@ UNITREE_G1_23DOF_CFG = UnitreeArticulationCfg(
 )
 
 UNITREE_G1_29DOF_CFG = UnitreeArticulationCfg(
+<<<<<<< HEAD
      spawn=UnitreeUrdfFileCfg(
+=======
+    spawn=UnitreeUrdfFileCfg(
+>>>>>>> test
          asset_path=f"{UNITREE_ROS_DIR}/robots/g1_description/g1_29dof_rev_1_0.urdf",
      ),
     #spawn=UnitreeUsdFileCfg(

@@ -5,6 +5,13 @@ from dataclasses import MISSING
 import torch
 from isaaclab.envs.mdp import UniformVelocityCommand, UniformVelocityCommandCfg
 from isaaclab.utils import configclass
+from isaaclab.utils.math import quat_apply_inverse, yaw_quat
+
+
+def planar_velocity_in_yaw_frame(asset, env_ids=slice(None)) -> torch.Tensor:
+    """Return ground-plane base velocity expressed in the robot heading frame."""
+    rotation = yaw_quat(asset.data.root_quat_w[env_ids])
+    return quat_apply_inverse(rotation, asset.data.root_lin_vel_w[env_ids])[:, :2]
 
 
 @configclass
@@ -64,30 +71,41 @@ class EpisodeVelocityCommand(UniformVelocityCommand):
         self.time_left[:] = (self._boundaries[segment] - episode_steps).clamp_min(0) * dt
         self._update_command()
 
-    def _update_metrics(self):
-        # Called after episode reset and before command switches. Skip just-reset states.
-        sampled = self._env.episode_length_buf > 0
-        self._sample_count += sampled
-        target_xy = self.command[:, :2].norm(dim=1)
-        target_yaw = self.command[:, 2].abs()
-        error_xy = (self.command[:, :2] - self.robot.data.root_lin_vel_b[:, :2]).norm(dim=1)
-        error_yaw = (self.command[:, 2] - self.robot.data.root_ang_vel_b[:, 2]).abs()
-        self.metrics["error_vel_xy"] += torch.where(sampled, error_xy, 0.0) / self._metric_scale
-        self.metrics["error_vel_yaw"] += torch.where(sampled, error_yaw, 0.0) / self._metric_scale
+    def record_episode_end(self, env_ids):
+        """Record the final step before the curriculum reads and resets the metrics."""
+        self._update_metrics(env_ids)
+
+    def _update_metrics(self, env_ids=slice(None)):
+        # Record each step at most once and skip environments that just reset.
+        sampled = self._sample_count[env_ids] < self._env.episode_length_buf[env_ids]
+        self._sample_count[env_ids] += sampled
+        current_command = self.command[env_ids]
+        target_xy = current_command[:, :2].norm(dim=1)
+        target_yaw = current_command[:, 2].abs()
+        if self.cfg.track_xy_in_yaw_frame:
+            actual_xy = planar_velocity_in_yaw_frame(self.robot, env_ids)
+        else:
+            actual_xy = self.robot.data.root_lin_vel_b[env_ids, :2]
+        error_xy = (current_command[:, :2] - actual_xy).norm(dim=1)
+        error_yaw = (current_command[:, 2] - self.robot.data.root_ang_vel_b[env_ids, 2]).abs()
+        self.metrics["error_vel_xy"][env_ids] += torch.where(sampled, error_xy, 0.0) / self._metric_scale
+        self.metrics["error_vel_yaw"][env_ids] += torch.where(sampled, error_yaw, 0.0) / self._metric_scale
         active_xy = sampled & (target_xy >= 0.03)
         active_yaw = sampled & (target_yaw >= 0.03)
         active = torch.stack((active_xy, active_yaw), dim=1)
         targets = torch.stack((target_xy, target_yaw), dim=1)
         errors = torch.stack((error_xy, error_yaw), dim=1)
-        self.active_steps += active
-        self.active_target_sum += torch.where(active, targets, 0.0)
-        self.active_error_sum += torch.where(active, errors, 0.0)
+        self.active_steps[env_ids] += active
+        self.active_target_sum[env_ids] += torch.where(active, targets, 0.0)
+        self.active_error_sum[env_ids] += torch.where(active, errors, 0.0)
 
     def mean_tracking_error(self, metric_name, env_ids):
+        self.record_episode_end(env_ids)
         return self.metrics[metric_name][env_ids] * self._metric_scale / self._sample_count[env_ids].clamp_min(1)
 
 
 @configclass
 class EpisodeVelocityCommandCfg(UniformLevelVelocityCommandCfg):
     class_type: type = EpisodeVelocityCommand
+    track_xy_in_yaw_frame: bool = False
     segment_durations_s: tuple[float, ...] = (5.0, 5.0, 10.0)
