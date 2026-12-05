@@ -198,7 +198,7 @@ class FootRewardTests(unittest.TestCase):
 
     def test_stationary_wrong_direction_and_partial_progress(self):
         self.step(6)
-        self.lift()
+        self.lift(height=0.185)  # 0.15 m sole clearance plus 0.035 m link offset.
         self.robot.root_lin_vel_w.zero_()
         self.assertTrue((self.step(6)["clearance"] == 0).all())
         self.robot.root_lin_vel_w[:, 0] = -0.5
@@ -492,9 +492,27 @@ class FootRewardTests(unittest.TestCase):
         self.assertTrue((result["gait"] == 0).all())
         self.assertTrue((result["clearance"] == 0).all())
         self.robot.body_link_quat_w[:, 1] = torch.tensor([1.0, 0.0, 0.0, 0.0])
+        self.lift(height=0.185)
         result = self.step(5)
         self.assertTrue((result["gait"] == 2).all())
         self.assertTrue(torch.allclose(result["clearance"], torch.ones(2)))
+
+    def test_clearance_reward_peaks_at_15cm_sole_clearance(self):
+        self.step(4)
+        scores = []
+        for clearance in (0.10, 0.15, 0.20):
+            self.lift(height=clearance + 0.035)
+            scores.append(self.step(5)["clearance"].clone())
+        self.assertTrue(torch.allclose(scores[1], torch.ones(2), atol=1e-6))
+        self.assertTrue((scores[1] > scores[0]).all())
+        self.assertTrue((scores[1] > scores[2]).all())
+
+    def test_15cm_target_is_relative_to_local_ground_not_world(self):
+        self.ground_hits[..., 2] = 0.1
+        self.robot.body_pos_w[..., 2] = 0.135
+        self.step(4)
+        self.lift(height=0.285)  # 10 cm ground + 15 cm clearance + 3.5 cm link offset.
+        self.assertTrue(torch.allclose(self.step(5)["clearance"], torch.ones(2), atol=1e-6))
 
     def test_flight_penalty_detects_hop_between_control_samples(self):
         history = self.data.net_forces_w_history
@@ -533,7 +551,7 @@ class FootRewardTests(unittest.TestCase):
         params = next(kw.value for kw in clearance.keywords if kw.arg == "params")
         target = next(v for k, v in zip(params.keys, params.values)
                       if isinstance(k, ast.Constant) and k.value == "target_height")
-        self.assertEqual(ast.literal_eval(target), 0.065)
+        self.assertEqual(ast.literal_eval(target), 0.15)
 
     def test_multiple_reads_do_not_advance_clocks(self):
         self.step(6)

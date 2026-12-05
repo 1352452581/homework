@@ -344,8 +344,22 @@ def push_levels(env: ManagerBasedRLEnv, env_ids: Sequence[int] | slice) -> dict:
     return push_curriculum_log(env)
 
 
-def terrain_levels_tracking(env: ManagerBasedRLEnv, env_ids: Sequence[int] | slice) -> torch.Tensor:
-    """Change terrain after an episode based on tracking each active command."""
+def terrain_levels_tracking(
+    env: ManagerBasedRLEnv,
+    env_ids: Sequence[int] | slice,
+    tracking_error_ratio: float = 0.7,
+    yaw_error_floor: float = 0.25,
+) -> torch.Tensor:
+    """Promote completed, non-falling episodes with acceptable active-axis errors.
+
+    Optional promotion thresholds let G1 relax its terrain curriculum without
+    changing other robots. Keep thresholds below the existing demotion limits,
+    and the XY ratio below one so motionless tracking cannot qualify by itself.
+    """
+    if not 0.0 < tracking_error_ratio < 1.0:
+        raise ValueError("Terrain tracking_error_ratio must be in (0, 1)")
+    if not 0.0 <= yaw_error_floor <= 0.35:
+        raise ValueError("Terrain yaw_error_floor must be in [0, 0.35]")
     terrain = env.scene.terrain
     ids = _completed_env_ids(env, env_ids)
     if ids.numel() > 0:
@@ -355,10 +369,10 @@ def terrain_levels_tracking(env: ManagerBasedRLEnv, env_ids: Sequence[int] | sli
         active = active_steps >= round(2.0 / env.step_dt)
         error_sum = command.active_error_sum[ids]
         target_sum = command.active_target_sum[ids]
-        good_limit = 0.7 * target_sum
+        good_limit = tracking_error_ratio * target_sum
         poor_limit = 1.1 * target_sum
         # Convert the yaw tolerance floors in rad/s to cumulative error limits.
-        good_limit[:, 1] = torch.maximum(good_limit[:, 1], 0.25 * active_steps[:, 1])
+        good_limit[:, 1] = torch.maximum(good_limit[:, 1], yaw_error_floor * active_steps[:, 1])
         poor_limit[:, 1] = torch.maximum(poor_limit[:, 1], 0.35 * active_steps[:, 1])
         terminated = env.termination_manager.terminated[ids]
         timed_out = env.termination_manager.time_outs[ids]

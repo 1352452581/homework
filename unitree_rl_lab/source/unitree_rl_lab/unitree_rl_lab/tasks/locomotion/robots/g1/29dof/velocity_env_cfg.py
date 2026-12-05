@@ -372,8 +372,8 @@ class RewardsCfg:
         params={
             **qualified_foot_params("clearance"),
             "std": 0.05,
-            # Preserve the former flat-foot target: ankle 0.10 m minus sole offset 0.035 m.
-            "target_height": 0.065,
+            # Target the lowest sole collision surface 15 cm above local ground.
+            "target_height": 0.15,
             "max_swing_time": 0.45,
             "stand_max_foot_speed": 0.05,
             "stand_max_foot_ang_speed": 0.3,
@@ -407,7 +407,10 @@ class TerminationsCfg:
 class CurriculumCfg:
     """Curriculum terms for the MDP."""
 
-    terrain_levels = CurrTerm(func=mdp.terrain_levels_tracking)
+    terrain_levels = CurrTerm(
+        func=mdp.terrain_levels_tracking,
+        params={"tracking_error_ratio": 0.9, "yaw_error_floor": 0.35},
+    )
     lin_vel_cmd_levels = CurrTerm(mdp.lin_vel_cmd_levels)
     ang_vel_cmd_levels = CurrTerm(mdp.ang_vel_cmd_levels)
     push_levels = CurrTerm(mdp.push_levels)

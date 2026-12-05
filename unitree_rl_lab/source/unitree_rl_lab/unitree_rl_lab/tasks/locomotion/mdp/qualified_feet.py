@@ -165,7 +165,7 @@ class QualifiedFootReward(ManagerTermBase):
         offset: tuple[float, float] = (0.0, 0.5),
         threshold: float = 0.55,
         gait_mode: str = "phase",
-        target_height: float = 0.065,
+        target_height: float = 0.15,
         std: float = 0.05,
         stand_max_foot_speed: float = 0.05,
         stand_max_foot_ang_speed: float = 0.3,
