@@ -1,0 +1,2638 @@
+{
+  "checkpoint": "/home/wangzishuo/My_project/unitree_rl_lab/logs/rsl_rl/unitree_g1_29dof_velocity/2026-12-06_13-04-01_mixed_stairs/model_121700.pt",
+  "seed": 42,
+  "num_envs": 128,
+  "stair_envs": 36,
+  "wall_seconds": 76.2,
+  "dt": 0.02,
+  "policy_std_mean": 0.45898908376693726,
+  "protocol": "one completed A-stage episode per stair environment; alternating sampled/mean actions; observation noise and terrain unchanged; no learning; checkpoint stats cleared in memory only",
+  "conditions": [
+    "all_risers",
+    "goal_contacts",
+    "landed",
+    "linear_quiet",
+    "angular_quiet",
+    "upright",
+    "within_lane",
+    "standing_height"
+  ],
+  "rows": [
+    {
+      "env_id": 92,
+      "mode": "sampled",
+      "column": 20,
+      "initial_yaw_degrees": -22.264747619628906,
+      "facing": "front",
+      "distance_to_first_edge_m": 1.4949798583984375,
+      "first_cross_seconds": 2.3399999141693115,
+      "first_arrive_seconds": 3.940000057220459,
+      "observed_steps": 2000.0,
+      "post_arrival_steps": 1804.0,
+      "post_arrival_both_loaded_steps": 103.0,
+      "post_arrival_contact_height_ok_steps": 317.0,
+      "max_all_conditions_hold_seconds": 0.019999999552965164,
+      "success": false,
+      "failure": false,
+      "timeout": true,
+      "end_seconds": 40.0,
+      "base_height_failure": false,
+      "orientation_failure": false,
+      "outside_failure": false,
+      "gates": {
+        "all_risers": {
+          "ever": true,
+          "post_arrival_pass_steps": 1804.0,
+          "max_hold_seconds": 37.76067352294922,
+          "counterfactual_success_without_gate": false
+        },
+        "goal_contacts": {
+          "ever": true,
+          "post_arrival_pass_steps": 103.0,
+          "max_hold_seconds": 0.07999999821186066,
+          "counterfactual_success_without_gate": false
+        },
+        "landed": {
+          "ever": true,
+          "post_arrival_pass_steps": 1804.0,
+          "max_hold_seconds": 36.08063507080078,
+          "counterfactual_success_without_gate": false
+        },
+        "linear_quiet": {
+          "ever": true,
+          "post_arrival_pass_steps": 1499.0,
+          "max_hold_seconds": 1.0599995851516724,
+          "counterfactual_success_without_gate": false
+        },
+        "angular_quiet": {
+          "ever": true,
+          "post_arrival_pass_steps": 116.0,
+          "max_hold_seconds": 0.03999999910593033,
+          "counterfactual_success_without_gate": false
+        },
+        "upright": {
+          "ever": true,
+          "post_arrival_pass_steps": 1804.0,
+          "max_hold_seconds": 40.00072479248047,
+          "counterfactual_success_without_gate": false
+        },
+        "within_lane": {
+          "ever": true,
+          "post_arrival_pass_steps": 1230.0,
+          "max_hold_seconds": 28.520462036132812,
+          "counterfactual_success_without_gate": false
+        },
+        "standing_height": {
+          "ever": true,
+          "post_arrival_pass_steps": 1804.0,
+          "max_hold_seconds": 40.00072479248047,
+          "counterfactual_success_without_gate": false
+        }
+      }
+    },
+    {
+      "env_id": 93,
+      "mode": "mean",
+      "column": 20,
+      "initial_yaw_degrees": -165.20037841796875,
+      "facing": "back",
+      "distance_to_first_edge_m": 1.5662384033203125,
+      "first_cross_seconds": 2.440000057220459,
+      "first_arrive_seconds": 3.9600000381469727,
+      "observed_steps": 2000.0,
+      "post_arrival_steps": 1803.0,
+      "post_arrival_both_loaded_steps": 454.0,
+      "post_arrival_contact_height_ok_steps": 917.0,
+      "max_all_conditions_hold_seconds": 0.3400000035762787,
+      "success": false,
+      "failure": false,
+      "timeout": true,
+      "end_seconds": 40.0,
+      "base_height_failure": false,
+      "orientation_failure": false,
+      "outside_failure": false,
+      "gates": {
+        "all_risers": {
+          "ever": true,
+          "post_arrival_pass_steps": 1803.0,
+          "max_hold_seconds": 37.46066665649414,
+          "counterfactual_success_without_gate": false
+        },
+        "goal_contacts": {
+          "ever": true,
+          "post_arrival_pass_steps": 454.0,
+          "max_hold_seconds": 0.8199997544288635,
+          "counterfactual_success_without_gate": true
+        },
+        "landed": {
+          "ever": true,
+          "post_arrival_pass_steps": 900.0,
+          "max_hold_seconds": 17.60021209716797,
+          "counterfactual_success_without_gate": true
+        },
+        "linear_quiet": {
+          "ever": true,
+          "post_arrival_pass_steps": 1747.0,
+          "max_hold_seconds": 20.82028579711914,
+          "counterfactual_success_without_gate": false
+        },
+        "angular_quiet": {
+          "ever": true,
+          "post_arrival_pass_steps": 1492.0,
+          "max_hold_seconds": 0.9199996590614319,
+          "counterfactual_success_without_gate": false
+        },
+        "upright": {
+          "ever": true,
+          "post_arrival_pass_steps": 1803.0,
+          "max_hold_seconds": 40.00072479248047,
+          "counterfactual_success_without_gate": false
+        },
+        "within_lane": {
+          "ever": true,
+          "post_arrival_pass_steps": 1803.0,
+          "max_hold_seconds": 40.00072479248047,
+          "counterfactual_success_without_gate": false
+        },
+        "standing_height": {
+          "ever": true,
+          "post_arrival_pass_steps": 1803.0,
+          "max_hold_seconds": 40.00072479248047,
+          "counterfactual_success_without_gate": false
+        }
+      }
+    },
+    {
+      "env_id": 94,
+      "mode": "sampled",
+      "column": 20,
+      "initial_yaw_degrees": 143.7895965576172,
+      "facing": "back",
+      "distance_to_first_edge_m": 1.4133834838867188,
+      "first_cross_seconds": 2.380000114440918,
+      "first_arrive_seconds": 3.9000000953674316,
+      "observed_steps": 2000.0,
+      "post_arrival_steps": 1806.0,
+      "post_arrival_both_loaded_steps": 180.0,
+      "post_arrival_contact_height_ok_steps": 451.0,
+      "max_all_conditions_hold_seconds": 0.019999999552965164,
+      "success": false,
+      "failure": false,
+      "timeout": true,
+      "end_seconds": 40.0,
+      "base_height_failure": false,
+      "orientation_failure": false,
+      "outside_failure": false,
+      "gates": {
+        "all_risers": {
+          "ever": true,
+          "post_arrival_pass_steps": 1806.0,
+          "max_hold_seconds": 37.46066665649414,
+          "counterfactual_success_without_gate": false
+        },
+        "goal_contacts": {
+          "ever": true,
+          "post_arrival_pass_steps": 180.0,
+          "max_hold_seconds": 0.15999998152256012,
+          "counterfactual_success_without_gate": false
+        },
+        "landed": {
+          "ever": true,
+          "post_arrival_pass_steps": 1806.0,
+          "max_hold_seconds": 36.120635986328125,
+          "counterfactual_success_without_gate": false
+        },
+        "linear_quiet": {
+          "ever": true,
+          "post_arrival_pass_steps": 1597.0,
+          "max_hold_seconds": 1.7599989175796509,
+          "counterfactual_success_without_gate": false
+        },
+        "angular_quiet": {
+          "ever": true,
+          "post_arrival_pass_steps": 108.0,
+          "max_hold_seconds": 0.03999999910593033,
+          "counterfactual_success_without_gate": false
+        },
+        "upright": {
+          "ever": true,
+          "post_arrival_pass_steps": 1806.0,
+          "max_hold_seconds": 40.00072479248047,
+          "counterfactual_success_without_gate": false
+        },
+        "within_lane": {
+          "ever": true,
+          "post_arrival_pass_steps": 1806.0,
+          "max_hold_seconds": 40.00072479248047,
+          "counterfactual_success_without_gate": false
+        },
+        "standing_height": {
+          "ever": true,
+          "post_arrival_pass_steps": 1806.0,
+          "max_hold_seconds": 40.00072479248047,
+          "counterfactual_success_without_gate": false
+        }
+      }
+    },
+    {
+      "env_id": 95,
+      "mode": "mean",
+      "column": 20,
+      "initial_yaw_degrees": -138.4249267578125,
+      "facing": "back",
+      "distance_to_first_edge_m": 1.5762557983398438,
+      "first_cross_seconds": 2.5199999809265137,
+      "first_arrive_seconds": 4.179999828338623,
+      "observed_steps": 1494.0,
+      "post_arrival_steps": 1286.0,
+      "post_arrival_both_loaded_steps": 243.0,
+      "post_arrival_contact_height_ok_steps": 524.0,
+      "max_all_conditions_hold_seconds": 0.5000000596046448,
+      "success": true,
+      "failure": false,
+      "timeout": false,
+      "end_seconds": 29.8799991607666,
+      "base_height_failure": false,
+      "orientation_failure": false,
+      "outside_failure": false,
+      "gates": {
+        "all_risers": {
+          "ever": true,
+          "post_arrival_pass_steps": 1286.0,
+          "max_hold_seconds": 27.360435485839844,
+          "counterfactual_success_without_gate": true
+        },
+        "goal_contacts": {
+          "ever": true,
+          "post_arrival_pass_steps": 243.0,
+          "max_hold_seconds": 0.5000000596046448,
+          "counterfactual_success_without_gate": true
+        },
+        "landed": {
+          "ever": true,
+          "post_arrival_pass_steps": 1286.0,
+          "max_hold_seconds": 25.72039794921875,
+          "counterfactual_success_without_gate": true
+        },
+        "linear_quiet": {
+          "ever": true,
+          "post_arrival_pass_steps": 1256.0,
+          "max_hold_seconds": 25.120384216308594,
+          "counterfactual_success_without_gate": true
+        },
+        "angular_quiet": {
+          "ever": true,
+          "post_arrival_pass_steps": 1076.0,
+          "max_hold_seconds": 0.6599999070167542,
+          "counterfactual_success_without_gate": true
+        },
+        "upright": {
+          "ever": true,
+          "post_arrival_pass_steps": 1286.0,
+          "max_hold_seconds": 29.8804931640625,
+          "counterfactual_success_without_gate": true
+        },
+        "within_lane": {
+          "ever": true,
+          "post_arrival_pass_steps": 1286.0,
+          "max_hold_seconds": 29.8804931640625,
+          "counterfactual_success_without_gate": true
+        },
+        "standing_height": {
+          "ever": true,
+          "post_arrival_pass_steps": 1286.0,
+          "max_hold_seconds": 29.8804931640625,
+          "counterfactual_success_without_gate": true
+        }
+      }
+    },
+    {
+      "env_id": 96,
+      "mode": "sampled",
+      "column": 20,
+      "initial_yaw_degrees": 26.008466720581055,
+      "facing": "front",
+      "distance_to_first_edge_m": 1.543670654296875,
+      "first_cross_seconds": 2.240000009536743,
+      "first_arrive_seconds": 3.7200000286102295,
+      "observed_steps": 2000.0,
+      "post_arrival_steps": 1815.0,
+      "post_arrival_both_loaded_steps": 145.0,
+      "post_arrival_contact_height_ok_steps": 357.0,
+      "max_all_conditions_hold_seconds": 0.019999999552965164,
+      "success": false,
+      "failure": false,
+      "timeout": true,
+      "end_seconds": 40.0,
+      "base_height_failure": false,
+      "orientation_failure": false,
+      "outside_failure": false,
+      "gates": {
+        "all_risers": {
+          "ever": true,
+          "post_arrival_pass_steps": 1815.0,
+          "max_hold_seconds": 37.86067581176758,
+          "counterfactual_success_without_gate": false
+        },
+        "goal_contacts": {
+          "ever": true,
+          "post_arrival_pass_steps": 145.0,
+          "max_hold_seconds": 0.11999998986721039,
+          "counterfactual_success_without_gate": false
+        },
+        "landed": {
+          "ever": true,
+          "post_arrival_pass_steps": 1815.0,
+          "max_hold_seconds": 36.30064010620117,
+          "counterfactual_success_without_gate": false
+        },
+        "linear_quiet": {
+          "ever": true,
+          "post_arrival_pass_steps": 1462.0,
+          "max_hold_seconds": 1.4799991846084595,
+          "counterfactual_success_without_gate": false
+        },
+        "angular_quiet": {
+          "ever": true,
+          "post_arrival_pass_steps": 123.0,
+          "max_hold_seconds": 0.03999999910593033,
+          "counterfactual_success_without_gate": false
+        },
+        "upright": {
+          "ever": true,
+          "post_arrival_pass_steps": 1815.0,
+          "max_hold_seconds": 40.00072479248047,
+          "counterfactual_success_without_gate": false
+        },
+        "within_lane": {
+          "ever": true,
+          "post_arrival_pass_steps": 599.0,
+          "max_hold_seconds": 15.680169105529785,
+          "counterfactual_success_without_gate": false
+        },
+        "standing_height": {
+          "ever": true,
+          "post_arrival_pass_steps": 1815.0,
+          "max_hold_seconds": 40.00072479248047,
+          "counterfactual_success_without_gate": false
+        }
+      }
+    },
+    {
+      "env_id": 97,
+      "mode": "mean",
+      "column": 21,
+      "initial_yaw_degrees": -174.20431518554688,
+      "facing": "back",
+      "distance_to_first_edge_m": 1.5509033203125,
+      "first_cross_seconds": 2.299999952316284,
+      "first_arrive_seconds": 4.380000114440918,
+      "observed_steps": 2000.0,
+      "post_arrival_steps": 1782.0,
+      "post_arrival_both_loaded_steps": 557.0,
+      "post_arrival_contact_height_ok_steps": 1155.0,
+      "max_all_conditions_hold_seconds": 0.25999996066093445,
+      "success": false,
+      "failure": false,
+      "timeout": true,
+      "end_seconds": 40.0,
+      "base_height_failure": false,
+      "orientation_failure": false,
+      "outside_failure": false,
+      "gates": {
+        "all_risers": {
+          "ever": true,
+          "post_arrival_pass_steps": 1782.0,
+          "max_hold_seconds": 37.76067352294922,
+          "counterfactual_success_without_gate": false
+        },
+        "goal_contacts": {
+          "ever": true,
+          "post_arrival_pass_steps": 557.0,
+          "max_hold_seconds": 0.440000057220459,
+          "counterfactual_success_without_gate": true
+        },
+        "landed": {
+          "ever": true,
+          "post_arrival_pass_steps": 570.0,
+          "max_hold_seconds": 11.400071144104004,
+          "counterfactual_success_without_gate": false
+        },
+        "linear_quiet": {
+          "ever": true,
+          "post_arrival_pass_steps": 1742.0,
+          "max_hold_seconds": 34.82060623168945,
+          "counterfactual_success_without_gate": false
+        },
+        "angular_quiet": {
+          "ever": true,
+          "post_arrival_pass_steps": 1545.0,
+          "max_hold_seconds": 1.3399993181228638,
+          "counterfactual_success_without_gate": false
+        },
+        "upright": {
+          "ever": true,
+          "post_arrival_pass_steps": 1782.0,
+          "max_hold_seconds": 40.00072479248047,
+          "counterfactual_success_without_gate": false
+        },
+        "within_lane": {
+          "ever": true,
+          "post_arrival_pass_steps": 1782.0,
+          "max_hold_seconds": 40.00072479248047,
+          "counterfactual_success_without_gate": false
+        },
+        "standing_height": {
+          "ever": true,
+          "post_arrival_pass_steps": 1782.0,
+          "max_hold_seconds": 40.00072479248047,
+          "counterfactual_success_without_gate": false
+        }
+      }
+    },
+    {
+      "env_id": 98,
+      "mode": "sampled",
+      "column": 21,
+      "initial_yaw_degrees": -160.5941619873047,
+      "facing": "back",
+      "distance_to_first_edge_m": 1.4595794677734375,
+      "first_cross_seconds": 2.2799999713897705,
+      "first_arrive_seconds": 3.819999933242798,
+      "observed_steps": 2000.0,
+      "post_arrival_steps": 1810.0,
+      "post_arrival_both_loaded_steps": 241.0,
+      "post_arrival_contact_height_ok_steps": 551.0,
+      "max_all_conditions_hold_seconds": 0.03999999910593033,
+      "success": false,
+      "failure": false,
+      "timeout": true,
+      "end_seconds": 40.0,
+      "base_height_failure": false,
+      "orientation_failure": false,
+      "outside_failure": false,
+      "gates": {
+        "all_risers": {
+          "ever": true,
+          "post_arrival_pass_steps": 1810.0,
+          "max_hold_seconds": 37.600669860839844,
+          "counterfactual_success_without_gate": false
+        },
+        "goal_contacts": {
+          "ever": true,
+          "post_arrival_pass_steps": 241.0,
+          "max_hold_seconds": 0.17999997735023499,
+          "counterfactual_success_without_gate": false
+        },
+        "landed": {
+          "ever": true,
+          "post_arrival_pass_steps": 1473.0,
+          "max_hold_seconds": 29.46048355102539,
+          "counterfactual_success_without_gate": false
+        },
+        "linear_quiet": {
+          "ever": true,
+          "post_arrival_pass_steps": 1499.0,
+          "max_hold_seconds": 1.199999451637268,
+          "counterfactual_success_without_gate": false
+        },
+        "angular_quiet": {
+          "ever": true,
+          "post_arrival_pass_steps": 119.0,
+          "max_hold_seconds": 0.03999999910593033,
+          "counterfactual_success_without_gate": false
+        },
+        "upright": {
+          "ever": true,
+          "post_arrival_pass_steps": 1810.0,
+          "max_hold_seconds": 40.00072479248047,
+          "counterfactual_success_without_gate": false
+        },
+        "within_lane": {
+          "ever": true,
+          "post_arrival_pass_steps": 1592.0,
+          "max_hold_seconds": 35.640625,
+          "counterfactual_success_without_gate": false
+        },
+        "standing_height": {
+          "ever": true,
+          "post_arrival_pass_steps": 1810.0,
+          "max_hold_seconds": 40.00072479248047,
+          "counterfactual_success_without_gate": false
+        }
+      }
+    },
+    {
+      "env_id": 99,
+      "mode": "mean",
+      "column": 21,
+      "initial_yaw_degrees": 38.11164474487305,
+      "facing": "front",
+      "distance_to_first_edge_m": 1.464508056640625,
+      "first_cross_seconds": 2.2200000286102295,
+      "first_arrive_seconds": 3.619999885559082,
+      "observed_steps": 2000.0,
+      "post_arrival_steps": 1820.0,
+      "post_arrival_both_loaded_steps": 354.0,
+      "post_arrival_contact_height_ok_steps": 790.0,
+      "max_all_conditions_hold_seconds": 0.46000006794929504,
+      "success": false,
+      "failure": false,
+      "timeout": true,
+      "end_seconds": 40.0,
+      "base_height_failure": false,
+      "orientation_failure": false,
+      "outside_failure": false,
+      "gates": {
+        "all_risers": {
+          "ever": true,
+          "post_arrival_pass_steps": 1820.0,
+          "max_hold_seconds": 37.80067443847656,
+          "counterfactual_success_without_gate": false
+        },
+        "goal_contacts": {
+          "ever": true,
+          "post_arrival_pass_steps": 354.0,
+          "max_hold_seconds": 0.46000006794929504,
+          "counterfactual_success_without_gate": true
+        },
+        "landed": {
+          "ever": true,
+          "post_arrival_pass_steps": 1820.0,
+          "max_hold_seconds": 36.40064239501953,
+          "counterfactual_success_without_gate": false
+        },
+        "linear_quiet": {
+          "ever": true,
+          "post_arrival_pass_steps": 1783.0,
+          "max_hold_seconds": 31.800537109375,
+          "counterfactual_success_without_gate": false
+        },
+        "angular_quiet": {
+          "ever": true,
+          "post_arrival_pass_steps": 1507.0,
+          "max_hold_seconds": 1.2999993562698364,
+          "counterfactual_success_without_gate": false
+        },
+        "upright": {
+          "ever": true,
+          "post_arrival_pass_steps": 1820.0,
+          "max_hold_seconds": 40.00072479248047,
+          "counterfactual_success_without_gate": false
+        },
+        "within_lane": {
+          "ever": true,
+          "post_arrival_pass_steps": 1820.0,
+          "max_hold_seconds": 40.00072479248047,
+          "counterfactual_success_without_gate": false
+        },
+        "standing_height": {
+          "ever": true,
+          "post_arrival_pass_steps": 1820.0,
+          "max_hold_seconds": 40.00072479248047,
+          "counterfactual_success_without_gate": false
+        }
+      }
+    },
+    {
+      "env_id": 100,
+      "mode": "sampled",
+      "column": 21,
+      "initial_yaw_degrees": 7.882879257202148,
+      "facing": "front",
+      "distance_to_first_edge_m": 1.4664459228515625,
+      "first_cross_seconds": 2.240000009536743,
+      "first_arrive_seconds": 3.619999885559082,
+      "observed_steps": 2000.0,
+      "post_arrival_steps": 1820.0,
+      "post_arrival_both_loaded_steps": 114.0,
+      "post_arrival_contact_height_ok_steps": 322.0,
+      "max_all_conditions_hold_seconds": 0.019999999552965164,
+      "success": false,
+      "failure": false,
+      "timeout": true,
+      "end_seconds": 40.0,
+      "base_height_failure": false,
+      "orientation_failure": false,
+      "outside_failure": false,
+      "gates": {
+        "all_risers": {
+          "ever": true,
+          "post_arrival_pass_steps": 1820.0,
+          "max_hold_seconds": 37.74067306518555,
+          "counterfactual_success_without_gate": false
+        },
+        "goal_contacts": {
+          "ever": true,
+          "post_arrival_pass_steps": 114.0,
+          "max_hold_seconds": 0.19999997317790985,
+          "counterfactual_success_without_gate": false
+        },
+        "landed": {
+          "ever": true,
+          "post_arrival_pass_steps": 780.0,
+          "max_hold_seconds": 15.600167274475098,
+          "counterfactual_success_without_gate": false
+        },
+        "linear_quiet": {
+          "ever": true,
+          "post_arrival_pass_steps": 1437.0,
+          "max_hold_seconds": 1.079999566078186,
+          "counterfactual_success_without_gate": false
+        },
+        "angular_quiet": {
+          "ever": true,
+          "post_arrival_pass_steps": 116.0,
+          "max_hold_seconds": 0.03999999910593033,
+          "counterfactual_success_without_gate": false
+        },
+        "upright": {
+          "ever": true,
+          "post_arrival_pass_steps": 1820.0,
+          "max_hold_seconds": 40.00072479248047,
+          "counterfactual_success_without_gate": false
+        },
+        "within_lane": {
+          "ever": true,
+          "post_arrival_pass_steps": 1659.0,
+          "max_hold_seconds": 36.7806510925293,
+          "counterfactual_success_without_gate": false
+        },
+        "standing_height": {
+          "ever": true,
+          "post_arrival_pass_steps": 1820.0,
+          "max_hold_seconds": 40.00072479248047,
+          "counterfactual_success_without_gate": false
+        }
+      }
+    },
+    {
+      "env_id": 101,
+      "mode": "mean",
+      "column": 22,
+      "initial_yaw_degrees": -179.92697143554688,
+      "facing": "back",
+      "distance_to_first_edge_m": 1.5519790649414062,
+      "first_cross_seconds": 2.359999895095825,
+      "first_arrive_seconds": 4.400000095367432,
+      "observed_steps": 2000.0,
+      "post_arrival_steps": 1781.0,
+      "post_arrival_both_loaded_steps": 346.0,
+      "post_arrival_contact_height_ok_steps": 736.0,
+      "max_all_conditions_hold_seconds": 0.4800000786781311,
+      "success": false,
+      "failure": false,
+      "timeout": true,
+      "end_seconds": 40.0,
+      "base_height_failure": false,
+      "orientation_failure": false,
+      "outside_failure": false,
+      "gates": {
+        "all_risers": {
+          "ever": true,
+          "post_arrival_pass_steps": 1781.0,
+          "max_hold_seconds": 37.720672607421875,
+          "counterfactual_success_without_gate": false
+        },
+        "goal_contacts": {
+          "ever": true,
+          "post_arrival_pass_steps": 346.0,
+          "max_hold_seconds": 0.5400000214576721,
+          "counterfactual_success_without_gate": true
+        },
+        "landed": {
+          "ever": true,
+          "post_arrival_pass_steps": 1781.0,
+          "max_hold_seconds": 35.62062454223633,
+          "counterfactual_success_without_gate": false
+        },
+        "linear_quiet": {
+          "ever": true,
+          "post_arrival_pass_steps": 1739.0,
+          "max_hold_seconds": 10.50005054473877,
+          "counterfactual_success_without_gate": false
+        },
+        "angular_quiet": {
+          "ever": true,
+          "post_arrival_pass_steps": 1470.0,
+          "max_hold_seconds": 1.4799991846084595,
+          "counterfactual_success_without_gate": true
+        },
+        "upright": {
+          "ever": true,
+          "post_arrival_pass_steps": 1781.0,
+          "max_hold_seconds": 40.00072479248047,
+          "counterfactual_success_without_gate": false
+        },
+        "within_lane": {
+          "ever": true,
+          "post_arrival_pass_steps": 1781.0,
+          "max_hold_seconds": 40.00072479248047,
+          "counterfactual_success_without_gate": false
+        },
+        "standing_height": {
+          "ever": true,
+          "post_arrival_pass_steps": 1781.0,
+          "max_hold_seconds": 40.00072479248047,
+          "counterfactual_success_without_gate": false
+        }
+      }
+    },
+    {
+      "env_id": 102,
+      "mode": "sampled",
+      "column": 22,
+      "initial_yaw_degrees": -22.187009811401367,
+      "facing": "front",
+      "distance_to_first_edge_m": 1.5961532592773438,
+      "first_cross_seconds": 2.380000114440918,
+      "first_arrive_seconds": 3.940000057220459,
+      "observed_steps": 2000.0,
+      "post_arrival_steps": 1804.0,
+      "post_arrival_both_loaded_steps": 125.0,
+      "post_arrival_contact_height_ok_steps": 350.0,
+      "max_all_conditions_hold_seconds": 0.019999999552965164,
+      "success": false,
+      "failure": false,
+      "timeout": true,
+      "end_seconds": 40.0,
+      "base_height_failure": false,
+      "orientation_failure": false,
+      "outside_failure": false,
+      "gates": {
+        "all_risers": {
+          "ever": true,
+          "post_arrival_pass_steps": 1804.0,
+          "max_hold_seconds": 38.160682678222656,
+          "counterfactual_success_without_gate": false
+        },
+        "goal_contacts": {
+          "ever": true,
+          "post_arrival_pass_steps": 125.0,
+          "max_hold_seconds": 0.09999999403953552,
+          "counterfactual_success_without_gate": false
+        },
+        "landed": {
+          "ever": true,
+          "post_arrival_pass_steps": 1804.0,
+          "max_hold_seconds": 36.08063507080078,
+          "counterfactual_success_without_gate": false
+        },
+        "linear_quiet": {
+          "ever": true,
+          "post_arrival_pass_steps": 1526.0,
+          "max_hold_seconds": 1.0599995851516724,
+          "counterfactual_success_without_gate": false
+        },
+        "angular_quiet": {
+          "ever": true,
+          "post_arrival_pass_steps": 112.0,
+          "max_hold_seconds": 0.03999999910593033,
+          "counterfactual_success_without_gate": false
+        },
+        "upright": {
+          "ever": true,
+          "post_arrival_pass_steps": 1804.0,
+          "max_hold_seconds": 40.00072479248047,
+          "counterfactual_success_without_gate": false
+        },
+        "within_lane": {
+          "ever": true,
+          "post_arrival_pass_steps": 1804.0,
+          "max_hold_seconds": 40.00072479248047,
+          "counterfactual_success_without_gate": false
+        },
+        "standing_height": {
+          "ever": true,
+          "post_arrival_pass_steps": 1804.0,
+          "max_hold_seconds": 40.00072479248047,
+          "counterfactual_success_without_gate": false
+        }
+      }
+    },
+    {
+      "env_id": 103,
+      "mode": "mean",
+      "column": 22,
+      "initial_yaw_degrees": 16.00762176513672,
+      "facing": "front",
+      "distance_to_first_edge_m": 1.5299301147460938,
+      "first_cross_seconds": 2.240000009536743,
+      "first_arrive_seconds": 3.619999885559082,
+      "observed_steps": 525.0,
+      "post_arrival_steps": 345.0,
+      "post_arrival_both_loaded_steps": 59.0,
+      "post_arrival_contact_height_ok_steps": 112.0,
+      "max_all_conditions_hold_seconds": 0.5000000596046448,
+      "success": true,
+      "failure": false,
+      "timeout": false,
+      "end_seconds": 10.5,
+      "base_height_failure": false,
+      "orientation_failure": false,
+      "outside_failure": false,
+      "gates": {
+        "all_risers": {
+          "ever": true,
+          "post_arrival_pass_steps": 345.0,
+          "max_hold_seconds": 8.279999732971191,
+          "counterfactual_success_without_gate": true
+        },
+        "goal_contacts": {
+          "ever": true,
+          "post_arrival_pass_steps": 59.0,
+          "max_hold_seconds": 0.5000000596046448,
+          "counterfactual_success_without_gate": true
+        },
+        "landed": {
+          "ever": true,
+          "post_arrival_pass_steps": 345.0,
+          "max_hold_seconds": 6.899994373321533,
+          "counterfactual_success_without_gate": true
+        },
+        "linear_quiet": {
+          "ever": true,
+          "post_arrival_pass_steps": 318.0,
+          "max_hold_seconds": 6.359994888305664,
+          "counterfactual_success_without_gate": true
+        },
+        "angular_quiet": {
+          "ever": true,
+          "post_arrival_pass_steps": 279.0,
+          "max_hold_seconds": 0.5999999642372131,
+          "counterfactual_success_without_gate": true
+        },
+        "upright": {
+          "ever": true,
+          "post_arrival_pass_steps": 345.0,
+          "max_hold_seconds": 10.50005054473877,
+          "counterfactual_success_without_gate": true
+        },
+        "within_lane": {
+          "ever": true,
+          "post_arrival_pass_steps": 345.0,
+          "max_hold_seconds": 10.50005054473877,
+          "counterfactual_success_without_gate": true
+        },
+        "standing_height": {
+          "ever": true,
+          "post_arrival_pass_steps": 345.0,
+          "max_hold_seconds": 10.50005054473877,
+          "counterfactual_success_without_gate": true
+        }
+      }
+    },
+    {
+      "env_id": 104,
+      "mode": "sampled",
+      "column": 22,
+      "initial_yaw_degrees": -11.312067985534668,
+      "facing": "front",
+      "distance_to_first_edge_m": 1.4662857055664062,
+      "first_cross_seconds": 2.240000009536743,
+      "first_arrive_seconds": 3.4200000762939453,
+      "observed_steps": 2000.0,
+      "post_arrival_steps": 1830.0,
+      "post_arrival_both_loaded_steps": 235.0,
+      "post_arrival_contact_height_ok_steps": 487.0,
+      "max_all_conditions_hold_seconds": 0.019999999552965164,
+      "success": false,
+      "failure": false,
+      "timeout": true,
+      "end_seconds": 40.0,
+      "base_height_failure": false,
+      "orientation_failure": false,
+      "outside_failure": false,
+      "gates": {
+        "all_risers": {
+          "ever": true,
+          "post_arrival_pass_steps": 1830.0,
+          "max_hold_seconds": 37.78067398071289,
+          "counterfactual_success_without_gate": false
+        },
+        "goal_contacts": {
+          "ever": true,
+          "post_arrival_pass_steps": 235.0,
+          "max_hold_seconds": 0.440000057220459,
+          "counterfactual_success_without_gate": false
+        },
+        "landed": {
+          "ever": true,
+          "post_arrival_pass_steps": 1830.0,
+          "max_hold_seconds": 36.60064697265625,
+          "counterfactual_success_without_gate": false
+        },
+        "linear_quiet": {
+          "ever": true,
+          "post_arrival_pass_steps": 1563.0,
+          "max_hold_seconds": 1.3799992799758911,
+          "counterfactual_success_without_gate": false
+        },
+        "angular_quiet": {
+          "ever": true,
+          "post_arrival_pass_steps": 119.0,
+          "max_hold_seconds": 0.03999999910593033,
+          "counterfactual_success_without_gate": false
+        },
+        "upright": {
+          "ever": true,
+          "post_arrival_pass_steps": 1830.0,
+          "max_hold_seconds": 40.00072479248047,
+          "counterfactual_success_without_gate": false
+        },
+        "within_lane": {
+          "ever": true,
+          "post_arrival_pass_steps": 1307.0,
+          "max_hold_seconds": 29.540485382080078,
+          "counterfactual_success_without_gate": false
+        },
+        "standing_height": {
+          "ever": true,
+          "post_arrival_pass_steps": 1830.0,
+          "max_hold_seconds": 40.00072479248047,
+          "counterfactual_success_without_gate": false
+        }
+      }
+    },
+    {
+      "env_id": 105,
+      "mode": "mean",
+      "column": 22,
+      "initial_yaw_degrees": -155.33692932128906,
+      "facing": "back",
+      "distance_to_first_edge_m": 1.4814071655273438,
+      "first_cross_seconds": 2.5399999618530273,
+      "first_arrive_seconds": 4.860000133514404,
+      "observed_steps": 700.0,
+      "post_arrival_steps": 458.0,
+      "post_arrival_both_loaded_steps": 136.0,
+      "post_arrival_contact_height_ok_steps": 248.0,
+      "max_all_conditions_hold_seconds": 0.5000000596046448,
+      "success": true,
+      "failure": false,
+      "timeout": false,
+      "end_seconds": 14.0,
+      "base_height_failure": false,
+      "orientation_failure": false,
+      "outside_failure": false,
+      "gates": {
+        "all_risers": {
+          "ever": true,
+          "post_arrival_pass_steps": 458.0,
+          "max_hold_seconds": 11.920083045959473,
+          "counterfactual_success_without_gate": true
+        },
+        "goal_contacts": {
+          "ever": true,
+          "post_arrival_pass_steps": 136.0,
+          "max_hold_seconds": 0.5000000596046448,
+          "counterfactual_success_without_gate": true
+        },
+        "landed": {
+          "ever": true,
+          "post_arrival_pass_steps": 458.0,
+          "max_hold_seconds": 9.160019874572754,
+          "counterfactual_success_without_gate": true
+        },
+        "linear_quiet": {
+          "ever": true,
+          "post_arrival_pass_steps": 421.0,
+          "max_hold_seconds": 8.320000648498535,
+          "counterfactual_success_without_gate": true
+        },
+        "angular_quiet": {
+          "ever": true,
+          "post_arrival_pass_steps": 377.0,
+          "max_hold_seconds": 0.8199997544288635,
+          "counterfactual_success_without_gate": true
+        },
+        "upright": {
+          "ever": true,
+          "post_arrival_pass_steps": 458.0,
+          "max_hold_seconds": 14.000130653381348,
+          "counterfactual_success_without_gate": true
+        },
+        "within_lane": {
+          "ever": true,
+          "post_arrival_pass_steps": 458.0,
+          "max_hold_seconds": 14.000130653381348,
+          "counterfactual_success_without_gate": true
+        },
+        "standing_height": {
+          "ever": true,
+          "post_arrival_pass_steps": 458.0,
+          "max_hold_seconds": 14.000130653381348,
+          "counterfactual_success_without_gate": true
+        }
+      }
+    },
+    {
+      "env_id": 106,
+      "mode": "sampled",
+      "column": 23,
+      "initial_yaw_degrees": -162.23822021484375,
+      "facing": "back",
+      "distance_to_first_edge_m": 1.526519775390625,
+      "first_cross_seconds": 2.180000066757202,
+      "first_arrive_seconds": 3.359999895095825,
+      "observed_steps": 2000.0,
+      "post_arrival_steps": 1833.0,
+      "post_arrival_both_loaded_steps": 195.0,
+      "post_arrival_contact_height_ok_steps": 482.0,
+      "max_all_conditions_hold_seconds": 0.019999999552965164,
+      "success": false,
+      "failure": false,
+      "timeout": true,
+      "end_seconds": 40.0,
+      "base_height_failure": false,
+      "orientation_failure": false,
+      "outside_failure": false,
+      "gates": {
+        "all_risers": {
+          "ever": true,
+          "post_arrival_pass_steps": 1833.0,
+          "max_hold_seconds": 37.820674896240234,
+          "counterfactual_success_without_gate": false
+        },
+        "goal_contacts": {
+          "ever": true,
+          "post_arrival_pass_steps": 195.0,
+          "max_hold_seconds": 0.07999999821186066,
+          "counterfactual_success_without_gate": false
+        },
+        "landed": {
+          "ever": true,
+          "post_arrival_pass_steps": 1833.0,
+          "max_hold_seconds": 36.660648345947266,
+          "counterfactual_success_without_gate": false
+        },
+        "linear_quiet": {
+          "ever": true,
+          "post_arrival_pass_steps": 1570.0,
+          "max_hold_seconds": 1.2999993562698364,
+          "counterfactual_success_without_gate": false
+        },
+        "angular_quiet": {
+          "ever": true,
+          "post_arrival_pass_steps": 117.0,
+          "max_hold_seconds": 0.03999999910593033,
+          "counterfactual_success_without_gate": false
+        },
+        "upright": {
+          "ever": true,
+          "post_arrival_pass_steps": 1833.0,
+          "max_hold_seconds": 40.00072479248047,
+          "counterfactual_success_without_gate": false
+        },
+        "within_lane": {
+          "ever": true,
+          "post_arrival_pass_steps": 1833.0,
+          "max_hold_seconds": 40.00072479248047,
+          "counterfactual_success_without_gate": false
+        },
+        "standing_height": {
+          "ever": true,
+          "post_arrival_pass_steps": 1833.0,
+          "max_hold_seconds": 40.00072479248047,
+          "counterfactual_success_without_gate": false
+        }
+      }
+    },
+    {
+      "env_id": 107,
+      "mode": "mean",
+      "column": 23,
+      "initial_yaw_degrees": -178.28453063964844,
+      "facing": "back",
+      "distance_to_first_edge_m": 1.4475936889648438,
+      "first_cross_seconds": 2.2200000286102295,
+      "first_arrive_seconds": 4.300000190734863,
+      "observed_steps": 2000.0,
+      "post_arrival_steps": 1786.0,
+      "post_arrival_both_loaded_steps": 280.0,
+      "post_arrival_contact_height_ok_steps": 709.0,
+      "max_all_conditions_hold_seconds": 0.40000003576278687,
+      "success": false,
+      "failure": false,
+      "timeout": true,
+      "end_seconds": 40.0,
+      "base_height_failure": false,
+      "orientation_failure": false,
+      "outside_failure": false,
+      "gates": {
+        "all_risers": {
+          "ever": true,
+          "post_arrival_pass_steps": 1786.0,
+          "max_hold_seconds": 37.820674896240234,
+          "counterfactual_success_without_gate": false
+        },
+        "goal_contacts": {
+          "ever": true,
+          "post_arrival_pass_steps": 280.0,
+          "max_hold_seconds": 0.40000003576278687,
+          "counterfactual_success_without_gate": true
+        },
+        "landed": {
+          "ever": true,
+          "post_arrival_pass_steps": 1716.0,
+          "max_hold_seconds": 34.16059112548828,
+          "counterfactual_success_without_gate": false
+        },
+        "linear_quiet": {
+          "ever": true,
+          "post_arrival_pass_steps": 1752.0,
+          "max_hold_seconds": 35.040611267089844,
+          "counterfactual_success_without_gate": false
+        },
+        "angular_quiet": {
+          "ever": true,
+          "post_arrival_pass_steps": 1466.0,
+          "max_hold_seconds": 1.2399994134902954,
+          "counterfactual_success_without_gate": false
+        },
+        "upright": {
+          "ever": true,
+          "post_arrival_pass_steps": 1786.0,
+          "max_hold_seconds": 40.00072479248047,
+          "counterfactual_success_without_gate": false
+        },
+        "within_lane": {
+          "ever": true,
+          "post_arrival_pass_steps": 1786.0,
+          "max_hold_seconds": 40.00072479248047,
+          "counterfactual_success_without_gate": false
+        },
+        "standing_height": {
+          "ever": true,
+          "post_arrival_pass_steps": 1786.0,
+          "max_hold_seconds": 40.00072479248047,
+          "counterfactual_success_without_gate": false
+        }
+      }
+    },
+    {
+      "env_id": 108,
+      "mode": "sampled",
+      "column": 23,
+      "initial_yaw_degrees": 149.13487243652344,
+      "facing": "back",
+      "distance_to_first_edge_m": 1.5694580078125,
+      "first_cross_seconds": 2.4800000190734863,
+      "first_arrive_seconds": 4.059999942779541,
+      "observed_steps": 2000.0,
+      "post_arrival_steps": 1798.0,
+      "post_arrival_both_loaded_steps": 158.0,
+      "post_arrival_contact_height_ok_steps": 416.0,
+      "max_all_conditions_hold_seconds": 0.019999999552965164,
+      "success": false,
+      "failure": false,
+      "timeout": true,
+      "end_seconds": 40.0,
+      "base_height_failure": false,
+      "orientation_failure": false,
+      "outside_failure": false,
+      "gates": {
+        "all_risers": {
+          "ever": true,
+          "post_arrival_pass_steps": 1798.0,
+          "max_hold_seconds": 37.34066390991211,
+          "counterfactual_success_without_gate": false
+        },
+        "goal_contacts": {
+          "ever": true,
+          "post_arrival_pass_steps": 158.0,
+          "max_hold_seconds": 0.17999997735023499,
+          "counterfactual_success_without_gate": false
+        },
+        "landed": {
+          "ever": true,
+          "post_arrival_pass_steps": 1798.0,
+          "max_hold_seconds": 35.96063232421875,
+          "counterfactual_success_without_gate": false
+        },
+        "linear_quiet": {
+          "ever": true,
+          "post_arrival_pass_steps": 1537.0,
+          "max_hold_seconds": 0.9599996209144592,
+          "counterfactual_success_without_gate": false
+        },
+        "angular_quiet": {
+          "ever": true,
+          "post_arrival_pass_steps": 96.0,
+          "max_hold_seconds": 0.03999999910593033,
+          "counterfactual_success_without_gate": false
+        },
+        "upright": {
+          "ever": true,
+          "post_arrival_pass_steps": 1798.0,
+          "max_hold_seconds": 40.00072479248047,
+          "counterfactual_success_without_gate": false
+        },
+        "within_lane": {
+          "ever": true,
+          "post_arrival_pass_steps": 1798.0,
+          "max_hold_seconds": 40.00072479248047,
+          "counterfactual_success_without_gate": false
+        },
+        "standing_height": {
+          "ever": true,
+          "post_arrival_pass_steps": 1798.0,
+          "max_hold_seconds": 40.00072479248047,
+          "counterfactual_success_without_gate": false
+        }
+      }
+    },
+    {
+      "env_id": 109,
+      "mode": "mean",
+      "column": 23,
+      "initial_yaw_degrees": -30.072357177734375,
+      "facing": "front",
+      "distance_to_first_edge_m": 1.41131591796875,
+      "first_cross_seconds": 2.319999933242798,
+      "first_arrive_seconds": 3.9200000762939453,
+      "observed_steps": 413.0,
+      "post_arrival_steps": 218.0,
+      "post_arrival_both_loaded_steps": 49.0,
+      "post_arrival_contact_height_ok_steps": 83.0,
+      "max_all_conditions_hold_seconds": 0.5000000596046448,
+      "success": true,
+      "failure": false,
+      "timeout": false,
+      "end_seconds": 8.260000228881836,
+      "base_height_failure": false,
+      "orientation_failure": false,
+      "outside_failure": false,
+      "gates": {
+        "all_risers": {
+          "ever": true,
+          "post_arrival_pass_steps": 218.0,
+          "max_hold_seconds": 6.439994812011719,
+          "counterfactual_success_without_gate": true
+        },
+        "goal_contacts": {
+          "ever": true,
+          "post_arrival_pass_steps": 49.0,
+          "max_hold_seconds": 0.5999999642372131,
+          "counterfactual_success_without_gate": true
+        },
+        "landed": {
+          "ever": true,
+          "post_arrival_pass_steps": 218.0,
+          "max_hold_seconds": 4.359996795654297,
+          "counterfactual_success_without_gate": true
+        },
+        "linear_quiet": {
+          "ever": true,
+          "post_arrival_pass_steps": 186.0,
+          "max_hold_seconds": 3.7199971675872803,
+          "counterfactual_success_without_gate": true
+        },
+        "angular_quiet": {
+          "ever": true,
+          "post_arrival_pass_steps": 174.0,
+          "max_hold_seconds": 0.5000000596046448,
+          "counterfactual_success_without_gate": true
+        },
+        "upright": {
+          "ever": true,
+          "post_arrival_pass_steps": 218.0,
+          "max_hold_seconds": 8.25999927520752,
+          "counterfactual_success_without_gate": true
+        },
+        "within_lane": {
+          "ever": true,
+          "post_arrival_pass_steps": 218.0,
+          "max_hold_seconds": 8.25999927520752,
+          "counterfactual_success_without_gate": true
+        },
+        "standing_height": {
+          "ever": true,
+          "post_arrival_pass_steps": 218.0,
+          "max_hold_seconds": 8.25999927520752,
+          "counterfactual_success_without_gate": true
+        }
+      }
+    },
+    {
+      "env_id": 110,
+      "mode": "sampled",
+      "column": 24,
+      "initial_yaw_degrees": -8.19243335723877,
+      "facing": "front",
+      "distance_to_first_edge_m": 1.430267333984375,
+      "first_cross_seconds": 2.1600000858306885,
+      "first_arrive_seconds": 3.440000057220459,
+      "observed_steps": 2000.0,
+      "post_arrival_steps": 1829.0,
+      "post_arrival_both_loaded_steps": 143.0,
+      "post_arrival_contact_height_ok_steps": 362.0,
+      "max_all_conditions_hold_seconds": 0.03999999910593033,
+      "success": false,
+      "failure": false,
+      "timeout": true,
+      "end_seconds": 40.0,
+      "base_height_failure": false,
+      "orientation_failure": false,
+      "outside_failure": false,
+      "gates": {
+        "all_risers": {
+          "ever": true,
+          "post_arrival_pass_steps": 1829.0,
+          "max_hold_seconds": 37.820674896240234,
+          "counterfactual_success_without_gate": false
+        },
+        "goal_contacts": {
+          "ever": true,
+          "post_arrival_pass_steps": 143.0,
+          "max_hold_seconds": 0.09999999403953552,
+          "counterfactual_success_without_gate": false
+        },
+        "landed": {
+          "ever": true,
+          "post_arrival_pass_steps": 1829.0,
+          "max_hold_seconds": 36.58064651489258,
+          "counterfactual_success_without_gate": false
+        },
+        "linear_quiet": {
+          "ever": true,
+          "post_arrival_pass_steps": 1493.0,
+          "max_hold_seconds": 1.6599990129470825,
+          "counterfactual_success_without_gate": false
+        },
+        "angular_quiet": {
+          "ever": true,
+          "post_arrival_pass_steps": 122.0,
+          "max_hold_seconds": 0.05999999865889549,
+          "counterfactual_success_without_gate": false
+        },
+        "upright": {
+          "ever": true,
+          "post_arrival_pass_steps": 1829.0,
+          "max_hold_seconds": 40.00072479248047,
+          "counterfactual_success_without_gate": false
+        },
+        "within_lane": {
+          "ever": true,
+          "post_arrival_pass_steps": 1829.0,
+          "max_hold_seconds": 40.00072479248047,
+          "counterfactual_success_without_gate": false
+        },
+        "standing_height": {
+          "ever": true,
+          "post_arrival_pass_steps": 1829.0,
+          "max_hold_seconds": 40.00072479248047,
+          "counterfactual_success_without_gate": false
+        }
+      }
+    },
+    {
+      "env_id": 111,
+      "mode": "mean",
+      "column": 24,
+      "initial_yaw_degrees": 145.7294158935547,
+      "facing": "back",
+      "distance_to_first_edge_m": 1.4240570068359375,
+      "first_cross_seconds": 2.4600000381469727,
+      "first_arrive_seconds": 4.199999809265137,
+      "observed_steps": 439.0,
+      "post_arrival_steps": 230.0,
+      "post_arrival_both_loaded_steps": 79.0,
+      "post_arrival_contact_height_ok_steps": 115.0,
+      "max_all_conditions_hold_seconds": 0.5000000596046448,
+      "success": true,
+      "failure": false,
+      "timeout": false,
+      "end_seconds": 8.779999732971191,
+      "base_height_failure": false,
+      "orientation_failure": false,
+      "outside_failure": false,
+      "gates": {
+        "all_risers": {
+          "ever": true,
+          "post_arrival_pass_steps": 230.0,
+          "max_hold_seconds": 6.899994373321533,
+          "counterfactual_success_without_gate": true
+        },
+        "goal_contacts": {
+          "ever": true,
+          "post_arrival_pass_steps": 79.0,
+          "max_hold_seconds": 0.5799999833106995,
+          "counterfactual_success_without_gate": true
+        },
+        "landed": {
+          "ever": true,
+          "post_arrival_pass_steps": 230.0,
+          "max_hold_seconds": 4.599996566772461,
+          "counterfactual_success_without_gate": true
+        },
+        "linear_quiet": {
+          "ever": true,
+          "post_arrival_pass_steps": 199.0,
+          "max_hold_seconds": 3.9399969577789307,
+          "counterfactual_success_without_gate": true
+        },
+        "angular_quiet": {
+          "ever": true,
+          "post_arrival_pass_steps": 182.0,
+          "max_hold_seconds": 0.6399999260902405,
+          "counterfactual_success_without_gate": true
+        },
+        "upright": {
+          "ever": true,
+          "post_arrival_pass_steps": 230.0,
+          "max_hold_seconds": 8.780011177062988,
+          "counterfactual_success_without_gate": true
+        },
+        "within_lane": {
+          "ever": true,
+          "post_arrival_pass_steps": 230.0,
+          "max_hold_seconds": 8.780011177062988,
+          "counterfactual_success_without_gate": true
+        },
+        "standing_height": {
+          "ever": true,
+          "post_arrival_pass_steps": 230.0,
+          "max_hold_seconds": 8.780011177062988,
+          "counterfactual_success_without_gate": true
+        }
+      }
+    },
+    {
+      "env_id": 112,
+      "mode": "sampled",
+      "column": 24,
+      "initial_yaw_degrees": 30.03131103515625,
+      "facing": "front",
+      "distance_to_first_edge_m": 1.4560775756835938,
+      "first_cross_seconds": 2.3399999141693115,
+      "first_arrive_seconds": 3.759999990463257,
+      "observed_steps": 2000.0,
+      "post_arrival_steps": 1813.0,
+      "post_arrival_both_loaded_steps": 166.0,
+      "post_arrival_contact_height_ok_steps": 431.0,
+      "max_all_conditions_hold_seconds": 0.019999999552965164,
+      "success": false,
+      "failure": false,
+      "timeout": true,
+      "end_seconds": 40.0,
+      "base_height_failure": false,
+      "orientation_failure": false,
+      "outside_failure": false,
+      "gates": {
+        "all_risers": {
+          "ever": true,
+          "post_arrival_pass_steps": 1813.0,
+          "max_hold_seconds": 37.80067443847656,
+          "counterfactual_success_without_gate": false
+        },
+        "goal_contacts": {
+          "ever": true,
+          "post_arrival_pass_steps": 166.0,
+          "max_hold_seconds": 0.15999998152256012,
+          "counterfactual_success_without_gate": false
+        },
+        "landed": {
+          "ever": true,
+          "post_arrival_pass_steps": 1813.0,
+          "max_hold_seconds": 36.26063919067383,
+          "counterfactual_success_without_gate": false
+        },
+        "linear_quiet": {
+          "ever": true,
+          "post_arrival_pass_steps": 1496.0,
+          "max_hold_seconds": 1.0999995470046997,
+          "counterfactual_success_without_gate": false
+        },
+        "angular_quiet": {
+          "ever": true,
+          "post_arrival_pass_steps": 111.0,
+          "max_hold_seconds": 0.05999999865889549,
+          "counterfactual_success_without_gate": false
+        },
+        "upright": {
+          "ever": true,
+          "post_arrival_pass_steps": 1813.0,
+          "max_hold_seconds": 40.00072479248047,
+          "counterfactual_success_without_gate": false
+        },
+        "within_lane": {
+          "ever": true,
+          "post_arrival_pass_steps": 1813.0,
+          "max_hold_seconds": 40.00072479248047,
+          "counterfactual_success_without_gate": false
+        },
+        "standing_height": {
+          "ever": true,
+          "post_arrival_pass_steps": 1813.0,
+          "max_hold_seconds": 40.00072479248047,
+          "counterfactual_success_without_gate": false
+        }
+      }
+    },
+    {
+      "env_id": 113,
+      "mode": "mean",
+      "column": 24,
+      "initial_yaw_degrees": 145.30377197265625,
+      "facing": "back",
+      "distance_to_first_edge_m": 1.5928573608398438,
+      "first_cross_seconds": 2.5199999809265137,
+      "first_arrive_seconds": 4.380000114440918,
+      "observed_steps": 532.0,
+      "post_arrival_steps": 314.0,
+      "post_arrival_both_loaded_steps": 48.0,
+      "post_arrival_contact_height_ok_steps": 93.0,
+      "max_all_conditions_hold_seconds": 0.5000000596046448,
+      "success": true,
+      "failure": false,
+      "timeout": false,
+      "end_seconds": 10.639999389648438,
+      "base_height_failure": false,
+      "orientation_failure": false,
+      "outside_failure": false,
+      "gates": {
+        "all_risers": {
+          "ever": true,
+          "post_arrival_pass_steps": 314.0,
+          "max_hold_seconds": 8.199997901916504,
+          "counterfactual_success_without_gate": true
+        },
+        "goal_contacts": {
+          "ever": true,
+          "post_arrival_pass_steps": 48.0,
+          "max_hold_seconds": 0.5000000596046448,
+          "counterfactual_success_without_gate": true
+        },
+        "landed": {
+          "ever": true,
+          "post_arrival_pass_steps": 314.0,
+          "max_hold_seconds": 6.279994964599609,
+          "counterfactual_success_without_gate": true
+        },
+        "linear_quiet": {
+          "ever": true,
+          "post_arrival_pass_steps": 281.0,
+          "max_hold_seconds": 5.619995594024658,
+          "counterfactual_success_without_gate": true
+        },
+        "angular_quiet": {
+          "ever": true,
+          "post_arrival_pass_steps": 241.0,
+          "max_hold_seconds": 0.5400000214576721,
+          "counterfactual_success_without_gate": true
+        },
+        "upright": {
+          "ever": true,
+          "post_arrival_pass_steps": 314.0,
+          "max_hold_seconds": 10.640053749084473,
+          "counterfactual_success_without_gate": true
+        },
+        "within_lane": {
+          "ever": true,
+          "post_arrival_pass_steps": 314.0,
+          "max_hold_seconds": 10.640053749084473,
+          "counterfactual_success_without_gate": true
+        },
+        "standing_height": {
+          "ever": true,
+          "post_arrival_pass_steps": 314.0,
+          "max_hold_seconds": 10.640053749084473,
+          "counterfactual_success_without_gate": true
+        }
+      }
+    },
+    {
+      "env_id": 114,
+      "mode": "sampled",
+      "column": 24,
+      "initial_yaw_degrees": -143.0730743408203,
+      "facing": "back",
+      "distance_to_first_edge_m": 1.55865478515625,
+      "first_cross_seconds": 2.740000009536743,
+      "first_arrive_seconds": 4.579999923706055,
+      "observed_steps": 2000.0,
+      "post_arrival_steps": 1772.0,
+      "post_arrival_both_loaded_steps": 126.0,
+      "post_arrival_contact_height_ok_steps": 326.0,
+      "max_all_conditions_hold_seconds": 0.019999999552965164,
+      "success": false,
+      "failure": false,
+      "timeout": true,
+      "end_seconds": 40.0,
+      "base_height_failure": false,
+      "orientation_failure": false,
+      "outside_failure": false,
+      "gates": {
+        "all_risers": {
+          "ever": true,
+          "post_arrival_pass_steps": 1772.0,
+          "max_hold_seconds": 38.040679931640625,
+          "counterfactual_success_without_gate": false
+        },
+        "goal_contacts": {
+          "ever": true,
+          "post_arrival_pass_steps": 126.0,
+          "max_hold_seconds": 0.21999996900558472,
+          "counterfactual_success_without_gate": false
+        },
+        "landed": {
+          "ever": true,
+          "post_arrival_pass_steps": 1772.0,
+          "max_hold_seconds": 35.44062042236328,
+          "counterfactual_success_without_gate": false
+        },
+        "linear_quiet": {
+          "ever": true,
+          "post_arrival_pass_steps": 1483.0,
+          "max_hold_seconds": 0.8599997162818909,
+          "counterfactual_success_without_gate": false
+        },
+        "angular_quiet": {
+          "ever": true,
+          "post_arrival_pass_steps": 104.0,
+          "max_hold_seconds": 0.03999999910593033,
+          "counterfactual_success_without_gate": false
+        },
+        "upright": {
+          "ever": true,
+          "post_arrival_pass_steps": 1772.0,
+          "max_hold_seconds": 40.00072479248047,
+          "counterfactual_success_without_gate": false
+        },
+        "within_lane": {
+          "ever": true,
+          "post_arrival_pass_steps": 1772.0,
+          "max_hold_seconds": 40.00072479248047,
+          "counterfactual_success_without_gate": false
+        },
+        "standing_height": {
+          "ever": true,
+          "post_arrival_pass_steps": 1772.0,
+          "max_hold_seconds": 40.00072479248047,
+          "counterfactual_success_without_gate": false
+        }
+      }
+    },
+    {
+      "env_id": 115,
+      "mode": "mean",
+      "column": 25,
+      "initial_yaw_degrees": 157.42001342773438,
+      "facing": "back",
+      "distance_to_first_edge_m": 1.4526519775390625,
+      "first_cross_seconds": 2.359999895095825,
+      "first_arrive_seconds": 4.440000057220459,
+      "observed_steps": 2000.0,
+      "post_arrival_steps": 1779.0,
+      "post_arrival_both_loaded_steps": 202.0,
+      "post_arrival_contact_height_ok_steps": 537.0,
+      "max_all_conditions_hold_seconds": 0.11999998986721039,
+      "success": false,
+      "failure": false,
+      "timeout": true,
+      "end_seconds": 40.0,
+      "base_height_failure": false,
+      "orientation_failure": false,
+      "outside_failure": false,
+      "gates": {
+        "all_risers": {
+          "ever": true,
+          "post_arrival_pass_steps": 1779.0,
+          "max_hold_seconds": 37.620670318603516,
+          "counterfactual_success_without_gate": false
+        },
+        "goal_contacts": {
+          "ever": true,
+          "post_arrival_pass_steps": 202.0,
+          "max_hold_seconds": 0.11999998986721039,
+          "counterfactual_success_without_gate": true
+        },
+        "landed": {
+          "ever": true,
+          "post_arrival_pass_steps": 1779.0,
+          "max_hold_seconds": 35.580623626708984,
+          "counterfactual_success_without_gate": false
+        },
+        "linear_quiet": {
+          "ever": true,
+          "post_arrival_pass_steps": 1752.0,
+          "max_hold_seconds": 35.040611267089844,
+          "counterfactual_success_without_gate": false
+        },
+        "angular_quiet": {
+          "ever": true,
+          "post_arrival_pass_steps": 1472.0,
+          "max_hold_seconds": 0.8599997162818909,
+          "counterfactual_success_without_gate": false
+        },
+        "upright": {
+          "ever": true,
+          "post_arrival_pass_steps": 1779.0,
+          "max_hold_seconds": 40.00072479248047,
+          "counterfactual_success_without_gate": false
+        },
+        "within_lane": {
+          "ever": true,
+          "post_arrival_pass_steps": 1779.0,
+          "max_hold_seconds": 40.00072479248047,
+          "counterfactual_success_without_gate": false
+        },
+        "standing_height": {
+          "ever": true,
+          "post_arrival_pass_steps": 1779.0,
+          "max_hold_seconds": 40.00072479248047,
+          "counterfactual_success_without_gate": false
+        }
+      }
+    },
+    {
+      "env_id": 116,
+      "mode": "sampled",
+      "column": 25,
+      "initial_yaw_degrees": 8.800461769104004,
+      "facing": "front",
+      "distance_to_first_edge_m": 1.5837554931640625,
+      "first_cross_seconds": 2.4200000762939453,
+      "first_arrive_seconds": 3.819999933242798,
+      "observed_steps": 2000.0,
+      "post_arrival_steps": 1810.0,
+      "post_arrival_both_loaded_steps": 93.0,
+      "post_arrival_contact_height_ok_steps": 295.0,
+      "max_all_conditions_hold_seconds": 0.03999999910593033,
+      "success": false,
+      "failure": false,
+      "timeout": true,
+      "end_seconds": 40.0,
+      "base_height_failure": false,
+      "orientation_failure": false,
+      "outside_failure": false,
+      "gates": {
+        "all_risers": {
+          "ever": true,
+          "post_arrival_pass_steps": 1810.0,
+          "max_hold_seconds": 37.720672607421875,
+          "counterfactual_success_without_gate": false
+        },
+        "goal_contacts": {
+          "ever": true,
+          "post_arrival_pass_steps": 93.0,
+          "max_hold_seconds": 0.09999999403953552,
+          "counterfactual_success_without_gate": false
+        },
+        "landed": {
+          "ever": true,
+          "post_arrival_pass_steps": 1810.0,
+          "max_hold_seconds": 36.20063781738281,
+          "counterfactual_success_without_gate": false
+        },
+        "linear_quiet": {
+          "ever": true,
+          "post_arrival_pass_steps": 1460.0,
+          "max_hold_seconds": 0.9199996590614319,
+          "counterfactual_success_without_gate": false
+        },
+        "angular_quiet": {
+          "ever": true,
+          "post_arrival_pass_steps": 107.0,
+          "max_hold_seconds": 0.03999999910593033,
+          "counterfactual_success_without_gate": false
+        },
+        "upright": {
+          "ever": true,
+          "post_arrival_pass_steps": 1810.0,
+          "max_hold_seconds": 40.00072479248047,
+          "counterfactual_success_without_gate": false
+        },
+        "within_lane": {
+          "ever": true,
+          "post_arrival_pass_steps": 896.0,
+          "max_hold_seconds": 21.720306396484375,
+          "counterfactual_success_without_gate": false
+        },
+        "standing_height": {
+          "ever": true,
+          "post_arrival_pass_steps": 1810.0,
+          "max_hold_seconds": 40.00072479248047,
+          "counterfactual_success_without_gate": false
+        }
+      }
+    },
+    {
+      "env_id": 117,
+      "mode": "mean",
+      "column": 25,
+      "initial_yaw_degrees": 154.5106964111328,
+      "facing": "back",
+      "distance_to_first_edge_m": 1.5253982543945312,
+      "first_cross_seconds": 2.5,
+      "first_arrive_seconds": 4.159999847412109,
+      "observed_steps": 2000.0,
+      "post_arrival_steps": 1793.0,
+      "post_arrival_both_loaded_steps": 169.0,
+      "post_arrival_contact_height_ok_steps": 469.0,
+      "max_all_conditions_hold_seconds": 0.15999998152256012,
+      "success": false,
+      "failure": false,
+      "timeout": true,
+      "end_seconds": 40.0,
+      "base_height_failure": false,
+      "orientation_failure": false,
+      "outside_failure": false,
+      "gates": {
+        "all_risers": {
+          "ever": true,
+          "post_arrival_pass_steps": 1793.0,
+          "max_hold_seconds": 37.280662536621094,
+          "counterfactual_success_without_gate": false
+        },
+        "goal_contacts": {
+          "ever": true,
+          "post_arrival_pass_steps": 169.0,
+          "max_hold_seconds": 0.15999998152256012,
+          "counterfactual_success_without_gate": true
+        },
+        "landed": {
+          "ever": true,
+          "post_arrival_pass_steps": 1793.0,
+          "max_hold_seconds": 35.86063003540039,
+          "counterfactual_success_without_gate": false
+        },
+        "linear_quiet": {
+          "ever": true,
+          "post_arrival_pass_steps": 1750.0,
+          "max_hold_seconds": 29.820491790771484,
+          "counterfactual_success_without_gate": false
+        },
+        "angular_quiet": {
+          "ever": true,
+          "post_arrival_pass_steps": 1451.0,
+          "max_hold_seconds": 0.9199996590614319,
+          "counterfactual_success_without_gate": false
+        },
+        "upright": {
+          "ever": true,
+          "post_arrival_pass_steps": 1793.0,
+          "max_hold_seconds": 40.00072479248047,
+          "counterfactual_success_without_gate": false
+        },
+        "within_lane": {
+          "ever": true,
+          "post_arrival_pass_steps": 1793.0,
+          "max_hold_seconds": 40.00072479248047,
+          "counterfactual_success_without_gate": false
+        },
+        "standing_height": {
+          "ever": true,
+          "post_arrival_pass_steps": 1793.0,
+          "max_hold_seconds": 40.00072479248047,
+          "counterfactual_success_without_gate": false
+        }
+      }
+    },
+    {
+      "env_id": 118,
+      "mode": "sampled",
+      "column": 25,
+      "initial_yaw_degrees": 7.490052223205566,
+      "facing": "front",
+      "distance_to_first_edge_m": 1.5519866943359375,
+      "first_cross_seconds": 2.380000114440918,
+      "first_arrive_seconds": 3.7200000286102295,
+      "observed_steps": 2000.0,
+      "post_arrival_steps": 1815.0,
+      "post_arrival_both_loaded_steps": 181.0,
+      "post_arrival_contact_height_ok_steps": 443.0,
+      "max_all_conditions_hold_seconds": 0.019999999552965164,
+      "success": false,
+      "failure": false,
+      "timeout": true,
+      "end_seconds": 40.0,
+      "base_height_failure": false,
+      "orientation_failure": false,
+      "outside_failure": false,
+      "gates": {
+        "all_risers": {
+          "ever": true,
+          "post_arrival_pass_steps": 1815.0,
+          "max_hold_seconds": 37.7006721496582,
+          "counterfactual_success_without_gate": false
+        },
+        "goal_contacts": {
+          "ever": true,
+          "post_arrival_pass_steps": 181.0,
+          "max_hold_seconds": 0.19999997317790985,
+          "counterfactual_success_without_gate": false
+        },
+        "landed": {
+          "ever": true,
+          "post_arrival_pass_steps": 1815.0,
+          "max_hold_seconds": 36.30064010620117,
+          "counterfactual_success_without_gate": false
+        },
+        "linear_quiet": {
+          "ever": true,
+          "post_arrival_pass_steps": 1552.0,
+          "max_hold_seconds": 0.9599996209144592,
+          "counterfactual_success_without_gate": false
+        },
+        "angular_quiet": {
+          "ever": true,
+          "post_arrival_pass_steps": 116.0,
+          "max_hold_seconds": 0.05999999865889549,
+          "counterfactual_success_without_gate": false
+        },
+        "upright": {
+          "ever": true,
+          "post_arrival_pass_steps": 1815.0,
+          "max_hold_seconds": 40.00072479248047,
+          "counterfactual_success_without_gate": false
+        },
+        "within_lane": {
+          "ever": true,
+          "post_arrival_pass_steps": 1354.0,
+          "max_hold_seconds": 30.780513763427734,
+          "counterfactual_success_without_gate": false
+        },
+        "standing_height": {
+          "ever": true,
+          "post_arrival_pass_steps": 1815.0,
+          "max_hold_seconds": 40.00072479248047,
+          "counterfactual_success_without_gate": false
+        }
+      }
+    },
+    {
+      "env_id": 119,
+      "mode": "mean",
+      "column": 26,
+      "initial_yaw_degrees": -30.190628051757812,
+      "facing": "front",
+      "distance_to_first_edge_m": 1.5162506103515625,
+      "first_cross_seconds": 2.359999895095825,
+      "first_arrive_seconds": 3.9200000762939453,
+      "observed_steps": 1243.0,
+      "post_arrival_steps": 1048.0,
+      "post_arrival_both_loaded_steps": 218.0,
+      "post_arrival_contact_height_ok_steps": 469.0,
+      "max_all_conditions_hold_seconds": 0.5000000596046448,
+      "success": true,
+      "failure": false,
+      "timeout": false,
+      "end_seconds": 24.85999870300293,
+      "base_height_failure": false,
+      "orientation_failure": false,
+      "outside_failure": false,
+      "gates": {
+        "all_risers": {
+          "ever": true,
+          "post_arrival_pass_steps": 1048.0,
+          "max_hold_seconds": 22.600326538085938,
+          "counterfactual_success_without_gate": true
+        },
+        "goal_contacts": {
+          "ever": true,
+          "post_arrival_pass_steps": 218.0,
+          "max_hold_seconds": 0.5000000596046448,
+          "counterfactual_success_without_gate": true
+        },
+        "landed": {
+          "ever": true,
+          "post_arrival_pass_steps": 1048.0,
+          "max_hold_seconds": 20.960289001464844,
+          "counterfactual_success_without_gate": true
+        },
+        "linear_quiet": {
+          "ever": true,
+          "post_arrival_pass_steps": 1014.0,
+          "max_hold_seconds": 20.2802734375,
+          "counterfactual_success_without_gate": true
+        },
+        "angular_quiet": {
+          "ever": true,
+          "post_arrival_pass_steps": 866.0,
+          "max_hold_seconds": 1.2399994134902954,
+          "counterfactual_success_without_gate": true
+        },
+        "upright": {
+          "ever": true,
+          "post_arrival_pass_steps": 1048.0,
+          "max_hold_seconds": 24.86037826538086,
+          "counterfactual_success_without_gate": true
+        },
+        "within_lane": {
+          "ever": true,
+          "post_arrival_pass_steps": 1048.0,
+          "max_hold_seconds": 24.86037826538086,
+          "counterfactual_success_without_gate": true
+        },
+        "standing_height": {
+          "ever": true,
+          "post_arrival_pass_steps": 1048.0,
+          "max_hold_seconds": 24.86037826538086,
+          "counterfactual_success_without_gate": true
+        }
+      }
+    },
+    {
+      "env_id": 120,
+      "mode": "sampled",
+      "column": 26,
+      "initial_yaw_degrees": -37.42781448364258,
+      "facing": "front",
+      "distance_to_first_edge_m": 1.461639404296875,
+      "first_cross_seconds": 2.180000066757202,
+      "first_arrive_seconds": 3.7799999713897705,
+      "observed_steps": 2000.0,
+      "post_arrival_steps": 1812.0,
+      "post_arrival_both_loaded_steps": 173.0,
+      "post_arrival_contact_height_ok_steps": 424.0,
+      "max_all_conditions_hold_seconds": 0.019999999552965164,
+      "success": false,
+      "failure": false,
+      "timeout": true,
+      "end_seconds": 40.0,
+      "base_height_failure": false,
+      "orientation_failure": false,
+      "outside_failure": false,
+      "gates": {
+        "all_risers": {
+          "ever": true,
+          "post_arrival_pass_steps": 1812.0,
+          "max_hold_seconds": 38.040679931640625,
+          "counterfactual_success_without_gate": false
+        },
+        "goal_contacts": {
+          "ever": true,
+          "post_arrival_pass_steps": 173.0,
+          "max_hold_seconds": 0.2799999713897705,
+          "counterfactual_success_without_gate": false
+        },
+        "landed": {
+          "ever": true,
+          "post_arrival_pass_steps": 1812.0,
+          "max_hold_seconds": 36.240638732910156,
+          "counterfactual_success_without_gate": false
+        },
+        "linear_quiet": {
+          "ever": true,
+          "post_arrival_pass_steps": 1560.0,
+          "max_hold_seconds": 0.9799996018409729,
+          "counterfactual_success_without_gate": false
+        },
+        "angular_quiet": {
+          "ever": true,
+          "post_arrival_pass_steps": 106.0,
+          "max_hold_seconds": 0.03999999910593033,
+          "counterfactual_success_without_gate": false
+        },
+        "upright": {
+          "ever": true,
+          "post_arrival_pass_steps": 1812.0,
+          "max_hold_seconds": 40.00072479248047,
+          "counterfactual_success_without_gate": false
+        },
+        "within_lane": {
+          "ever": true,
+          "post_arrival_pass_steps": 1812.0,
+          "max_hold_seconds": 40.00072479248047,
+          "counterfactual_success_without_gate": false
+        },
+        "standing_height": {
+          "ever": true,
+          "post_arrival_pass_steps": 1812.0,
+          "max_hold_seconds": 40.00072479248047,
+          "counterfactual_success_without_gate": false
+        }
+      }
+    },
+    {
+      "env_id": 121,
+      "mode": "mean",
+      "column": 26,
+      "initial_yaw_degrees": 10.37968921661377,
+      "facing": "front",
+      "distance_to_first_edge_m": 1.400299072265625,
+      "first_cross_seconds": 2.119999885559082,
+      "first_arrive_seconds": 3.4200000762939453,
+      "observed_steps": 2000.0,
+      "post_arrival_steps": 1830.0,
+      "post_arrival_both_loaded_steps": 224.0,
+      "post_arrival_contact_height_ok_steps": 620.0,
+      "max_all_conditions_hold_seconds": 0.13999998569488525,
+      "success": false,
+      "failure": false,
+      "timeout": true,
+      "end_seconds": 40.0,
+      "base_height_failure": false,
+      "orientation_failure": false,
+      "outside_failure": false,
+      "gates": {
+        "all_risers": {
+          "ever": true,
+          "post_arrival_pass_steps": 1830.0,
+          "max_hold_seconds": 38.20068359375,
+          "counterfactual_success_without_gate": false
+        },
+        "goal_contacts": {
+          "ever": true,
+          "post_arrival_pass_steps": 224.0,
+          "max_hold_seconds": 0.13999998569488525,
+          "counterfactual_success_without_gate": true
+        },
+        "landed": {
+          "ever": true,
+          "post_arrival_pass_steps": 1830.0,
+          "max_hold_seconds": 36.60064697265625,
+          "counterfactual_success_without_gate": false
+        },
+        "linear_quiet": {
+          "ever": true,
+          "post_arrival_pass_steps": 1800.0,
+          "max_hold_seconds": 18.980243682861328,
+          "counterfactual_success_without_gate": false
+        },
+        "angular_quiet": {
+          "ever": true,
+          "post_arrival_pass_steps": 1503.0,
+          "max_hold_seconds": 0.6599999070167542,
+          "counterfactual_success_without_gate": false
+        },
+        "upright": {
+          "ever": true,
+          "post_arrival_pass_steps": 1830.0,
+          "max_hold_seconds": 40.00072479248047,
+          "counterfactual_success_without_gate": false
+        },
+        "within_lane": {
+          "ever": true,
+          "post_arrival_pass_steps": 1490.0,
+          "max_hold_seconds": 33.20056915283203,
+          "counterfactual_success_without_gate": false
+        },
+        "standing_height": {
+          "ever": true,
+          "post_arrival_pass_steps": 1830.0,
+          "max_hold_seconds": 40.00072479248047,
+          "counterfactual_success_without_gate": false
+        }
+      }
+    },
+    {
+      "env_id": 122,
+      "mode": "sampled",
+      "column": 26,
+      "initial_yaw_degrees": 19.04819679260254,
+      "facing": "front",
+      "distance_to_first_edge_m": 1.5073013305664062,
+      "first_cross_seconds": 2.200000047683716,
+      "first_arrive_seconds": 3.5199999809265137,
+      "observed_steps": 2000.0,
+      "post_arrival_steps": 1825.0,
+      "post_arrival_both_loaded_steps": 137.0,
+      "post_arrival_contact_height_ok_steps": 354.0,
+      "max_all_conditions_hold_seconds": 0.019999999552965164,
+      "success": false,
+      "failure": false,
+      "timeout": true,
+      "end_seconds": 40.0,
+      "base_height_failure": false,
+      "orientation_failure": false,
+      "outside_failure": false,
+      "gates": {
+        "all_risers": {
+          "ever": true,
+          "post_arrival_pass_steps": 1825.0,
+          "max_hold_seconds": 37.88067626953125,
+          "counterfactual_success_without_gate": false
+        },
+        "goal_contacts": {
+          "ever": true,
+          "post_arrival_pass_steps": 137.0,
+          "max_hold_seconds": 0.09999999403953552,
+          "counterfactual_success_without_gate": false
+        },
+        "landed": {
+          "ever": true,
+          "post_arrival_pass_steps": 1825.0,
+          "max_hold_seconds": 36.50064468383789,
+          "counterfactual_success_without_gate": false
+        },
+        "linear_quiet": {
+          "ever": true,
+          "post_arrival_pass_steps": 1490.0,
+          "max_hold_seconds": 0.8999996781349182,
+          "counterfactual_success_without_gate": false
+        },
+        "angular_quiet": {
+          "ever": true,
+          "post_arrival_pass_steps": 114.0,
+          "max_hold_seconds": 0.03999999910593033,
+          "counterfactual_success_without_gate": false
+        },
+        "upright": {
+          "ever": true,
+          "post_arrival_pass_steps": 1825.0,
+          "max_hold_seconds": 40.00072479248047,
+          "counterfactual_success_without_gate": false
+        },
+        "within_lane": {
+          "ever": true,
+          "post_arrival_pass_steps": 1246.0,
+          "max_hold_seconds": 25.780399322509766,
+          "counterfactual_success_without_gate": false
+        },
+        "standing_height": {
+          "ever": true,
+          "post_arrival_pass_steps": 1825.0,
+          "max_hold_seconds": 40.00072479248047,
+          "counterfactual_success_without_gate": false
+        }
+      }
+    },
+    {
+      "env_id": 123,
+      "mode": "mean",
+      "column": 26,
+      "initial_yaw_degrees": 30.49138832092285,
+      "facing": "front",
+      "distance_to_first_edge_m": 1.528900146484375,
+      "first_cross_seconds": 2.240000009536743,
+      "first_arrive_seconds": 3.700000047683716,
+      "observed_steps": 1092.0,
+      "post_arrival_steps": 908.0,
+      "post_arrival_both_loaded_steps": 271.0,
+      "post_arrival_contact_height_ok_steps": 500.0,
+      "max_all_conditions_hold_seconds": 0.5000000596046448,
+      "success": true,
+      "failure": false,
+      "timeout": false,
+      "end_seconds": 21.84000015258789,
+      "base_height_failure": false,
+      "orientation_failure": false,
+      "outside_failure": false,
+      "gates": {
+        "all_risers": {
+          "ever": true,
+          "post_arrival_pass_steps": 908.0,
+          "max_hold_seconds": 19.74026107788086,
+          "counterfactual_success_without_gate": true
+        },
+        "goal_contacts": {
+          "ever": true,
+          "post_arrival_pass_steps": 271.0,
+          "max_hold_seconds": 0.5000000596046448,
+          "counterfactual_success_without_gate": true
+        },
+        "landed": {
+          "ever": true,
+          "post_arrival_pass_steps": 908.0,
+          "max_hold_seconds": 18.16022491455078,
+          "counterfactual_success_without_gate": true
+        },
+        "linear_quiet": {
+          "ever": true,
+          "post_arrival_pass_steps": 881.0,
+          "max_hold_seconds": 15.84017276763916,
+          "counterfactual_success_without_gate": true
+        },
+        "angular_quiet": {
+          "ever": true,
+          "post_arrival_pass_steps": 773.0,
+          "max_hold_seconds": 0.8399997353553772,
+          "counterfactual_success_without_gate": true
+        },
+        "upright": {
+          "ever": true,
+          "post_arrival_pass_steps": 908.0,
+          "max_hold_seconds": 21.840309143066406,
+          "counterfactual_success_without_gate": true
+        },
+        "within_lane": {
+          "ever": true,
+          "post_arrival_pass_steps": 908.0,
+          "max_hold_seconds": 21.840309143066406,
+          "counterfactual_success_without_gate": true
+        },
+        "standing_height": {
+          "ever": true,
+          "post_arrival_pass_steps": 908.0,
+          "max_hold_seconds": 21.840309143066406,
+          "counterfactual_success_without_gate": true
+        }
+      }
+    },
+    {
+      "env_id": 124,
+      "mode": "sampled",
+      "column": 27,
+      "initial_yaw_degrees": -144.31993103027344,
+      "facing": "back",
+      "distance_to_first_edge_m": 1.5202178955078125,
+      "first_cross_seconds": 2.359999895095825,
+      "first_arrive_seconds": 4.420000076293945,
+      "observed_steps": 2000.0,
+      "post_arrival_steps": 1780.0,
+      "post_arrival_both_loaded_steps": 207.0,
+      "post_arrival_contact_height_ok_steps": 489.0,
+      "max_all_conditions_hold_seconds": 0.03999999910593033,
+      "success": false,
+      "failure": false,
+      "timeout": true,
+      "end_seconds": 40.0,
+      "base_height_failure": false,
+      "orientation_failure": false,
+      "outside_failure": false,
+      "gates": {
+        "all_risers": {
+          "ever": true,
+          "post_arrival_pass_steps": 1780.0,
+          "max_hold_seconds": 37.98067855834961,
+          "counterfactual_success_without_gate": false
+        },
+        "goal_contacts": {
+          "ever": true,
+          "post_arrival_pass_steps": 207.0,
+          "max_hold_seconds": 0.23999996483325958,
+          "counterfactual_success_without_gate": false
+        },
+        "landed": {
+          "ever": true,
+          "post_arrival_pass_steps": 1780.0,
+          "max_hold_seconds": 35.600624084472656,
+          "counterfactual_success_without_gate": false
+        },
+        "linear_quiet": {
+          "ever": true,
+          "post_arrival_pass_steps": 1472.0,
+          "max_hold_seconds": 1.199999451637268,
+          "counterfactual_success_without_gate": false
+        },
+        "angular_quiet": {
+          "ever": true,
+          "post_arrival_pass_steps": 107.0,
+          "max_hold_seconds": 0.03999999910593033,
+          "counterfactual_success_without_gate": false
+        },
+        "upright": {
+          "ever": true,
+          "post_arrival_pass_steps": 1780.0,
+          "max_hold_seconds": 40.00072479248047,
+          "counterfactual_success_without_gate": false
+        },
+        "within_lane": {
+          "ever": true,
+          "post_arrival_pass_steps": 1780.0,
+          "max_hold_seconds": 40.00072479248047,
+          "counterfactual_success_without_gate": false
+        },
+        "standing_height": {
+          "ever": true,
+          "post_arrival_pass_steps": 1780.0,
+          "max_hold_seconds": 40.00072479248047,
+          "counterfactual_success_without_gate": false
+        }
+      }
+    },
+    {
+      "env_id": 125,
+      "mode": "mean",
+      "column": 27,
+      "initial_yaw_degrees": -14.325411796569824,
+      "facing": "front",
+      "distance_to_first_edge_m": 1.5674667358398438,
+      "first_cross_seconds": 2.3399999141693115,
+      "first_arrive_seconds": 3.700000047683716,
+      "observed_steps": 2000.0,
+      "post_arrival_steps": 1816.0,
+      "post_arrival_both_loaded_steps": 342.0,
+      "post_arrival_contact_height_ok_steps": 770.0,
+      "max_all_conditions_hold_seconds": 0.3199999928474426,
+      "success": false,
+      "failure": false,
+      "timeout": true,
+      "end_seconds": 40.0,
+      "base_height_failure": false,
+      "orientation_failure": false,
+      "outside_failure": false,
+      "gates": {
+        "all_risers": {
+          "ever": true,
+          "post_arrival_pass_steps": 1816.0,
+          "max_hold_seconds": 37.7006721496582,
+          "counterfactual_success_without_gate": false
+        },
+        "goal_contacts": {
+          "ever": true,
+          "post_arrival_pass_steps": 342.0,
+          "max_hold_seconds": 0.3199999928474426,
+          "counterfactual_success_without_gate": true
+        },
+        "landed": {
+          "ever": true,
+          "post_arrival_pass_steps": 1816.0,
+          "max_hold_seconds": 36.320640563964844,
+          "counterfactual_success_without_gate": false
+        },
+        "linear_quiet": {
+          "ever": true,
+          "post_arrival_pass_steps": 1774.0,
+          "max_hold_seconds": 30.920516967773438,
+          "counterfactual_success_without_gate": false
+        },
+        "angular_quiet": {
+          "ever": true,
+          "post_arrival_pass_steps": 1537.0,
+          "max_hold_seconds": 0.6599999070167542,
+          "counterfactual_success_without_gate": false
+        },
+        "upright": {
+          "ever": true,
+          "post_arrival_pass_steps": 1816.0,
+          "max_hold_seconds": 40.00072479248047,
+          "counterfactual_success_without_gate": false
+        },
+        "within_lane": {
+          "ever": true,
+          "post_arrival_pass_steps": 1816.0,
+          "max_hold_seconds": 40.00072479248047,
+          "counterfactual_success_without_gate": false
+        },
+        "standing_height": {
+          "ever": true,
+          "post_arrival_pass_steps": 1816.0,
+          "max_hold_seconds": 40.00072479248047,
+          "counterfactual_success_without_gate": false
+        }
+      }
+    },
+    {
+      "env_id": 126,
+      "mode": "sampled",
+      "column": 27,
+      "initial_yaw_degrees": 171.28135681152344,
+      "facing": "back",
+      "distance_to_first_edge_m": 1.5584487915039062,
+      "first_cross_seconds": 2.200000047683716,
+      "first_arrive_seconds": 4.139999866485596,
+      "observed_steps": 2000.0,
+      "post_arrival_steps": 1794.0,
+      "post_arrival_both_loaded_steps": 192.0,
+      "post_arrival_contact_height_ok_steps": 426.0,
+      "max_all_conditions_hold_seconds": 0.03999999910593033,
+      "success": false,
+      "failure": false,
+      "timeout": true,
+      "end_seconds": 40.0,
+      "base_height_failure": false,
+      "orientation_failure": false,
+      "outside_failure": false,
+      "gates": {
+        "all_risers": {
+          "ever": true,
+          "post_arrival_pass_steps": 1794.0,
+          "max_hold_seconds": 37.96067810058594,
+          "counterfactual_success_without_gate": false
+        },
+        "goal_contacts": {
+          "ever": true,
+          "post_arrival_pass_steps": 192.0,
+          "max_hold_seconds": 0.21999996900558472,
+          "counterfactual_success_without_gate": false
+        },
+        "landed": {
+          "ever": true,
+          "post_arrival_pass_steps": 1794.0,
+          "max_hold_seconds": 35.88063049316406,
+          "counterfactual_success_without_gate": false
+        },
+        "linear_quiet": {
+          "ever": true,
+          "post_arrival_pass_steps": 1489.0,
+          "max_hold_seconds": 0.9799996018409729,
+          "counterfactual_success_without_gate": false
+        },
+        "angular_quiet": {
+          "ever": true,
+          "post_arrival_pass_steps": 104.0,
+          "max_hold_seconds": 0.05999999865889549,
+          "counterfactual_success_without_gate": false
+        },
+        "upright": {
+          "ever": true,
+          "post_arrival_pass_steps": 1794.0,
+          "max_hold_seconds": 40.00072479248047,
+          "counterfactual_success_without_gate": false
+        },
+        "within_lane": {
+          "ever": true,
+          "post_arrival_pass_steps": 1794.0,
+          "max_hold_seconds": 40.00072479248047,
+          "counterfactual_success_without_gate": false
+        },
+        "standing_height": {
+          "ever": true,
+          "post_arrival_pass_steps": 1794.0,
+          "max_hold_seconds": 40.00072479248047,
+          "counterfactual_success_without_gate": false
+        }
+      }
+    },
+    {
+      "env_id": 127,
+      "mode": "mean",
+      "column": 27,
+      "initial_yaw_degrees": 147.6114501953125,
+      "facing": "back",
+      "distance_to_first_edge_m": 1.5305328369140625,
+      "first_cross_seconds": 2.359999895095825,
+      "first_arrive_seconds": 4.340000152587891,
+      "observed_steps": 578.0,
+      "post_arrival_steps": 362.0,
+      "post_arrival_both_loaded_steps": 72.0,
+      "post_arrival_contact_height_ok_steps": 137.0,
+      "max_all_conditions_hold_seconds": 0.5000000596046448,
+      "success": true,
+      "failure": false,
+      "timeout": false,
+      "end_seconds": 11.559999465942383,
+      "base_height_failure": false,
+      "orientation_failure": false,
+      "outside_failure": false,
+      "gates": {
+        "all_risers": {
+          "ever": true,
+          "post_arrival_pass_steps": 362.0,
+          "max_hold_seconds": 9.180020332336426,
+          "counterfactual_success_without_gate": true
+        },
+        "goal_contacts": {
+          "ever": true,
+          "post_arrival_pass_steps": 72.0,
+          "max_hold_seconds": 0.5200000405311584,
+          "counterfactual_success_without_gate": true
+        },
+        "landed": {
+          "ever": true,
+          "post_arrival_pass_steps": 362.0,
+          "max_hold_seconds": 7.239994049072266,
+          "counterfactual_success_without_gate": true
+        },
+        "linear_quiet": {
+          "ever": true,
+          "post_arrival_pass_steps": 335.0,
+          "max_hold_seconds": 6.659994602203369,
+          "counterfactual_success_without_gate": true
+        },
+        "angular_quiet": {
+          "ever": true,
+          "post_arrival_pass_steps": 288.0,
+          "max_hold_seconds": 0.5799999833106995,
+          "counterfactual_success_without_gate": true
+        },
+        "upright": {
+          "ever": true,
+          "post_arrival_pass_steps": 362.0,
+          "max_hold_seconds": 11.560074806213379,
+          "counterfactual_success_without_gate": true
+        },
+        "within_lane": {
+          "ever": true,
+          "post_arrival_pass_steps": 362.0,
+          "max_hold_seconds": 11.560074806213379,
+          "counterfactual_success_without_gate": true
+        },
+        "standing_height": {
+          "ever": true,
+          "post_arrival_pass_steps": 362.0,
+          "max_hold_seconds": 11.560074806213379,
+          "counterfactual_success_without_gate": true
+        }
+      }
+    }
+  ],
+  "sampled": {
+    "post_arrival_planar_speed": {
+      "p50": 0.09118687361478806,
+      "p90": 0.17192208766937256,
+      "p95": 0.20139792561531067
+    },
+    "post_arrival_total_angular_speed": {
+      "p50": 0.974853515625,
+      "p90": 1.6275160312652588,
+      "p95": 1.8386027812957764
+    }
+  },
+  "mean": {
+    "post_arrival_planar_speed": {
+      "p50": 0.046411722898483276,
+      "p90": 0.09385150671005249,
+      "p95": 0.11509167402982712
+    },
+    "post_arrival_total_angular_speed": {
+      "p50": 0.23713307082653046,
+      "p90": 0.47081834077835083,
+      "p95": 0.5619306564331055
+    }
+  }
+}

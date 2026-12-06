@@ -34,3 +34,15 @@ class BasePPORunnerCfg(RslRlOnPolicyRunnerCfg):
         desired_kl=0.01,
         max_grad_norm=1.0,
     )
+
+
+@configclass
+class G1PPORunnerCfg(BasePPORunnerCfg):
+    """Limit exploration for precise G1 footholds while keeping std learnable."""
+
+    action_std_bounds: tuple[float, float] = (0.05, 0.5)
+    resume_action_std_scale: float = 1.0
+
+    def __post_init__(self):
+        self.policy.init_noise_std = 0.5
+        self.algorithm.entropy_coef = 0.005

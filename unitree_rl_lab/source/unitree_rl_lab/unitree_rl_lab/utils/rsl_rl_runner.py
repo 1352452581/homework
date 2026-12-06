@@ -6,6 +6,7 @@ from math import isclose
 import torch
 from rsl_rl.runners import OnPolicyRunner
 
+
 from unitree_rl_lab.tasks.locomotion.mdp.curriculums import (
     active_command_curriculum_axes,
     command_curriculum_log,
@@ -16,10 +17,37 @@ from unitree_rl_lab.tasks.locomotion.mdp.curriculums import (
     set_push_curriculum_state,
     terrain_levels_tracking,
 )
+from unitree_rl_lab.utils.action_noise import ActionStdBounds, reduce_action_std_once
 
 
 class CurriculumOnPolicyRunner(OnPolicyRunner):
     """Persist velocity ranges and curriculum terrain assignments with checkpoints."""
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self._action_std_bounds = None
+        self._action_std_adjustment = None
+        bounds = self.cfg.get("action_std_bounds")
+        if bounds is not None:
+            self._action_std_bounds = ActionStdBounds(self.alg, *bounds)
+            # A fresh run already starts at the configured smaller std. Mark it
+            # so that its first resume does not shrink the distribution again.
+            self._action_std_adjustment = {
+                "version": 1, "applied": True, "origin": "fresh_initialization",
+                "initial_std": self.cfg["policy"]["init_noise_std"],
+            }
+
+    def _log_action_noise(self, iteration):
+        bounds = getattr(self, "_action_std_bounds", None)
+        if bounds is None or self.writer is None:
+            return
+        values = bounds.values().cpu()
+        self.writer.add_scalar("Policy/min_noise_std", values.min().item(), iteration)
+        self.writer.add_scalar("Policy/max_noise_std", values.max().item(), iteration)
+        self.writer.add_scalar("Policy/current_mean_noise_std", values.mean().item(), iteration)
+        self.writer.add_scalar("Policy/entropy_coef", self.alg.entropy_coef, iteration)
+        for index, value in enumerate(values.tolist()):
+            self.writer.add_scalar(f"Policy/noise_std/action_{index:02d}", value, iteration)
 
     def _get_manager_env(self):
         return self.env.unwrapped
@@ -54,6 +82,7 @@ class CurriculumOnPolicyRunner(OnPolicyRunner):
         return None
 
     def log(self, locs: dict, width: int = 80, pad: int = 35):
+        self._log_action_noise(locs["it"])
         terrain = self._terrain_importer()
         if terrain is None:
             return super().log(locs, width, pad)
@@ -76,6 +105,12 @@ class CurriculumOnPolicyRunner(OnPolicyRunner):
 
     def save(self, path: str, infos=None):
         checkpoint_infos = {} if infos is None else dict(infos)
+        adjustment = getattr(self, "_action_std_adjustment", None)
+        if adjustment is not None:
+            checkpoint_infos["action_std_adjustment"] = dict(adjustment)
+        bounds = getattr(self, "_action_std_bounds", None)
+        if bounds is not None:
+            checkpoint_infos["action_std_bounds"] = [bounds.minimum, bounds.maximum]
         if self._has_command_curriculum():
             checkpoint_infos["command_curriculum_state"] = get_command_curriculum_state(self._get_manager_env())
         if self._has_push_curriculum():
@@ -119,6 +154,20 @@ class CurriculumOnPolicyRunner(OnPolicyRunner):
             # PPO's adaptive scheduler uses a separate scalar from the optimizer.
             self.alg.learning_rate = float(self.alg.optimizer.param_groups[0]["lr"])
         saved = infos if isinstance(infos, dict) else {}
+        bounds = getattr(self, "_action_std_bounds", None)
+        if bounds is not None:
+            bounds.validate()
+            self._action_std_adjustment = reduce_action_std_once(
+                self.alg, self.cfg.get("resume_action_std_scale", 1.0),
+                saved.get("action_std_adjustment"),
+            )
+            bounds.project()
+            values = bounds.values()
+            print(
+                "[INFO] Action std after load: "
+                f"min={values.min().item():.4f}, mean={values.mean().item():.4f}, "
+                f"max={values.max().item():.4f}; bounds=[{bounds.minimum}, {bounds.maximum}]"
+            )
         terrain = self._terrain_importer()
         terrain_restored = False
         if terrain is not None:
