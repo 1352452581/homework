@@ -31,6 +31,12 @@ def load_reward():
     managers.SceneEntityCfg = SimpleNamespace
     commands = ModuleType("_foot_tests.commands.velocity_command")
     commands.planar_velocity_in_yaw_frame = lambda asset: asset.data.root_lin_vel_w[:, :2]
+    command_tree = ast.parse((MDP / "commands/velocity_command.py").read_text())
+    stop = next(node for node in command_tree.body
+                if isinstance(node, ast.FunctionDef) and node.name == "is_standing_command")
+    stop_globals = {"torch": torch}
+    exec(compile(ast.Module(body=[stop], type_ignores=[]), "stop_predicate", "exec"), stop_globals)
+    commands.is_standing_command = stop_globals["is_standing_command"]
     rewards = ModuleType("_foot_tests.rewards")
     # Run the repository's actual terrain sampler and quaternion rotation.
     math_module = ModuleType("isaaclab.utils.math")
@@ -104,6 +110,8 @@ class FootRewardTests(unittest.TestCase):
             terrain_sensor_cfg=SimpleNamespace(name="ground"),
         )
         self.gait_mode = "phase"
+        self.stand_progress_weight = 0.0
+        self.command_threshold = 0.03
         self.terms = {
             mode: QualifiedFootReward(SimpleNamespace(params={**self.params, "mode": mode}), self.env)
             for mode in ("clearance", "gait", "prolonged_support")
@@ -116,7 +124,9 @@ class FootRewardTests(unittest.TestCase):
             self.env.common_step_counter += 1
             self.env.episode_length_buf += 1
             self.result = {
-                mode: term(self.env, mode=mode, gait_mode=self.gait_mode, **self.params)
+                mode: term(self.env, mode=mode, gait_mode=self.gait_mode,
+                           stand_progress_weight=self.stand_progress_weight,
+                           command_threshold=self.command_threshold, **self.params)
                 for mode, term in self.terms.items()
             }
         return self.result
@@ -249,7 +259,8 @@ class FootRewardTests(unittest.TestCase):
         helper = next(node for node in tree.body if isinstance(node, ast.FunctionDef)
                       and node.name == "qualified_foot_params")
         namespace = {"SceneEntityCfg": lambda name, **kw: SimpleNamespace(name=name, **kw),
-                     "G1_FEET": ("left_ankle_roll_link", "right_ankle_roll_link")}
+                     "G1_FEET": ("left_ankle_roll_link", "right_ankle_roll_link"),
+                     "G1_STOP_THRESHOLD": 0.07}
         exec(compile(ast.Module(body=[helper], type_ignores=[]), "config", "exec"), namespace)
         rewards = next(node for node in tree.body if isinstance(node, ast.ClassDef) and node.name == "RewardsCfg")
         modes = []
@@ -293,6 +304,67 @@ class FootRewardTests(unittest.TestCase):
         self.assertTrue((self.step()["clearance"] == 0).all())
         self.robot.body_link_ang_vel_w.zero_()
         self.assertTrue((self.step()["clearance"] == 1).all())
+
+    def test_progressive_standing_rewards_partial_support_and_loading(self):
+        self.command.zero_()
+        self.stand_progress_weight = 0.5
+        self.data.net_forces_w[:, 1, 2] = 0.0
+        single_support = self.step(4)["clearance"].clone()
+        self.data.net_forces_w[:, 1, 2] = 15.0
+        partial_load = self.step()["clearance"].clone()
+        self.data.net_forces_w[:, 1, 2] = 29.0
+        near_load = self.step()["clearance"].clone()
+        self.assertTrue((single_support > 0).all())
+        self.assertTrue((partial_load > single_support).all())
+        self.assertTrue((near_load > partial_load).all())
+        self.assertTrue((near_load < 1).all())
+        self.data.net_forces_w[:, 1, 2] = 100.0
+        self.assertTrue((self.step(4)["clearance"] == 1).all())
+
+    def test_progressive_standing_rewards_deceleration_before_strict_success(self):
+        self.command.zero_()
+        self.stand_progress_weight = 0.5
+        self.step(4)
+        values = []
+        for speed in (0.15, 0.08, 0.051):
+            self.robot.body_link_lin_vel_w[:, 1, 0] = speed
+            values.append(self.step()["clearance"].clone())
+        self.assertTrue((values[0] > 0).all())
+        self.assertTrue((values[1] > values[0]).all())
+        self.assertTrue((values[2] > values[1]).all())
+        self.assertTrue((values[2] < 1).all())
+        # Partial credit must not inflate the strict success diagnostic.
+        self.terms["clearance"].reset()
+        self.assertAlmostEqual(self.env.extras["log"]["Gait/standing_success_fraction"].item(), 1 / 7)
+
+    def test_progressive_standing_does_not_reward_flight(self):
+        self.command.zero_()
+        self.stand_progress_weight = 0.5
+        self.data.current_contact_time.zero_()
+        self.data.net_forces_w.zero_()
+        self.robot.body_pos_w[..., 2] = 0.2
+        self.assertTrue((self.step(6)["clearance"] == 0).all())
+
+    def test_progressive_standing_rewards_contact_settling(self):
+        self.command.zero_()
+        self.stand_progress_weight = 0.5
+        values = []
+        for age in (0.02, 0.04, 0.06):
+            self.data.current_contact_time.fill_(age)
+            values.append(self.step()["clearance"].clone())
+        self.assertTrue((values[0] > 0).all())
+        self.assertTrue((values[1] > values[0]).all())
+        self.assertTrue((values[2] > values[1]).all())
+
+    def test_g1_stop_boundary_and_turning_do_not_conflict_with_foot_rewards(self):
+        self.stand_progress_weight = 0.5
+        self.command_threshold = 0.07
+        self.command[:] = self.command.new_tensor([0.049, 0.049, 0.069])
+        self.assertTrue((self.step(4)["clearance"] == 1).all())
+        self.assertTrue((self.result["gait"] == 0).all())
+        for command in ([0.07, 0, 0], [0, 0, 0.07], [0, 0, -0.07], [0.05, 0.05, 0]):
+            self.command[:] = self.command.new_tensor(command)
+            self.assertTrue((self.step()["clearance"] == 0).all())
 
     def tilt_feet(self, angle, axis=1):
         quat = self.robot.body_link_quat_w
@@ -360,7 +432,8 @@ class FootRewardTests(unittest.TestCase):
         self.assertLess(ast.literal_eval(keywords["weight"]), 0)
         params = eval(compile(ast.Expression(keywords["params"]), "config", "eval"),
                       {"SceneEntityCfg": lambda name, **kw: SimpleNamespace(name=name, **kw),
-                       "G1_FEET": ("left_ankle_roll_link", "right_ankle_roll_link")})
+                       "G1_FEET": ("left_ankle_roll_link", "right_ankle_roll_link"),
+                     "G1_STOP_THRESHOLD": 0.07})
         inspect.signature(foot_module.loaded_foot_edge_penalty).bind(self.env, **params)
 
     def set_foot(self, foot, touching):
@@ -544,7 +617,8 @@ class FootRewardTests(unittest.TestCase):
         self.assertEqual(ast.literal_eval(keys["weight"]), -2.0)
         params = eval(compile(ast.Expression(keys["params"]), "config", "eval"),
                       {"SceneEntityCfg": lambda name, **kw: SimpleNamespace(name=name, **kw),
-                       "G1_FEET": ("left_ankle_roll_link", "right_ankle_roll_link")})
+                       "G1_FEET": ("left_ankle_roll_link", "right_ankle_roll_link"),
+                     "G1_STOP_THRESHOLD": 0.07})
         inspect.signature(foot_module.feet_flight_penalty).bind(self.env, **params)
         clearance = next(n.value for n in rewards.body if isinstance(n, ast.Assign)
                          and n.targets[0].id == "feet_clearance")

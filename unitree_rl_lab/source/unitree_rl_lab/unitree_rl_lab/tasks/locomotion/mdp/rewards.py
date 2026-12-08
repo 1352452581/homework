@@ -12,7 +12,7 @@ from isaaclab.managers import SceneEntityCfg
 from isaaclab.sensors import ContactSensor
 from isaaclab.utils.math import quat_apply
 
-from .commands.velocity_command import planar_velocity_in_yaw_frame
+from .commands.velocity_command import is_standing_command, planar_velocity_in_yaw_frame
 
 if TYPE_CHECKING:
     from isaaclab.envs import ManagerBasedRLEnv
@@ -25,6 +25,7 @@ def track_lin_vel_xy_yaw_frame_dynamic_std_exp(
     high_speed_std: float,
     asset_cfg: SceneEntityCfg = SceneEntityCfg("robot"),
     progress_weight: float = 0.0,
+    command_threshold: float = 0.03,
 ) -> torch.Tensor:
     """Tighten XY tracking tolerance linearly from 0.2 to 0.5 m/s."""
     asset: RigidObject = env.scene[asset_cfg.name]
@@ -41,9 +42,9 @@ def track_lin_vel_xy_yaw_frame_dynamic_std_exp(
         return tracking
 
     # Credit the requested-direction component up to the commanded speed.
-    progress = (actual_xy * target_xy).sum(dim=1) / target_speed_sq.clamp_min(0.03**2)
+    progress = (actual_xy * target_xy).sum(dim=1) / target_speed_sq.clamp_min(command_threshold**2)
     moving_reward = torch.lerp(tracking, progress.clamp(0.0, 1.0), progress_weight)
-    return torch.where(target_speed >= 0.03, moving_reward, tracking)
+    return torch.where(target_speed >= command_threshold, moving_reward, tracking)
 
 
 def loaded_foot_slip(
@@ -110,13 +111,46 @@ def energy(env: ManagerBasedRLEnv, asset_cfg: SceneEntityCfg = SceneEntityCfg("r
 
 
 def stand_still(
-    env: ManagerBasedRLEnv, command_name: str = "base_velocity", asset_cfg: SceneEntityCfg = SceneEntityCfg("robot")
+    env: ManagerBasedRLEnv,
+    command_name: str = "base_velocity",
+    asset_cfg: SceneEntityCfg = SceneEntityCfg("robot"),
+    command_threshold: float = 0.1,
 ) -> torch.Tensor:
-    asset: Articulation = env.scene[asset_cfg.name]
+    """Selected-joint standing pose cost; configure a negative reward weight."""
+    data = env.scene[asset_cfg.name].data
+    ids = asset_cfg.joint_ids
+    deviation = data.joint_pos[:, ids] - data.default_joint_pos[:, ids]
+    stopped = is_standing_command(env.command_manager.get_command(command_name), command_threshold)
+    return deviation.abs().sum(dim=1) * stopped
 
-    reward = torch.sum(torch.abs(asset.data.joint_pos - asset.data.default_joint_pos), dim=1)
-    cmd_norm = torch.norm(env.command_manager.get_command(command_name), dim=1)
-    return reward * (cmd_norm < 0.1)
+
+def stand_joint_vel_l2(
+    env: ManagerBasedRLEnv,
+    asset_cfg: SceneEntityCfg,
+    command_name: str = "base_velocity",
+    command_threshold: float = 0.07,
+) -> torch.Tensor:
+    """Selected-joint motion cost during stops, including the final swing."""
+    velocity = env.scene[asset_cfg.name].data.joint_vel[:, asset_cfg.joint_ids]
+    stopped = is_standing_command(env.command_manager.get_command(command_name), command_threshold)
+    return velocity.square().sum(dim=1) * stopped
+
+
+def stand_feet_vel_l2(
+    env: ManagerBasedRLEnv,
+    asset_cfg: SceneEntityCfg,
+    command_name: str = "base_velocity",
+    command_threshold: float = 0.07,
+    linear_scale: float = 0.1,
+    angular_scale: float = 0.6,
+) -> torch.Tensor:
+    """Normalized foot motion cost, without a contact mask so lifted feet also count."""
+    data = env.scene[asset_cfg.name].data
+    linear = data.body_link_lin_vel_w[:, asset_cfg.body_ids] / linear_scale
+    angular = data.body_link_ang_vel_w[:, asset_cfg.body_ids] / angular_scale
+    cost = (linear.square().sum(dim=-1) + angular.square().sum(dim=-1)).mean(dim=1)
+    stopped = is_standing_command(env.command_manager.get_command(command_name), command_threshold)
+    return cost * stopped
 
 
 """

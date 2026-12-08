@@ -3,6 +3,8 @@
 
 #pragma once
 
+#include <cmath>
+
 #include "isaaclab/envs/manager_based_rl_env.h"
 
 namespace isaaclab
@@ -113,12 +115,20 @@ REGISTER_OBSERVATION(velocity_commands)
     std::vector<float> obs(3);
     auto & joystick = env->robot->data.joystick;
 
-    const auto cfg = env->cfg["commands"]["base_velocity"]["ranges"];
+    const auto command_cfg = env->cfg["commands"]["base_velocity"];
+    const auto cfg = command_cfg["ranges"];
 
     obs[0] = std::clamp(joystick->ly(), cfg["lin_vel_x"][0].as<float>(), cfg["lin_vel_x"][1].as<float>());
     obs[1] = std::clamp(-joystick->lx(), cfg["lin_vel_y"][0].as<float>(), cfg["lin_vel_y"][1].as<float>());
     obs[2] = std::clamp(-joystick->rx(), cfg["ang_vel_z"][0].as<float>(), cfg["ang_vel_z"][1].as<float>());
 
+    // Apply after joystick smoothing, using the threshold exported by training.
+    if (command_cfg["standing_threshold"].IsDefined()) {
+        const float threshold = command_cfg["standing_threshold"].as<float>();
+        if (std::hypot(obs[0], obs[1]) < threshold && std::abs(obs[2]) < threshold) {
+            std::fill(obs.begin(), obs.end(), 0.0f);
+        }
+    }
     return obs;
 }
 

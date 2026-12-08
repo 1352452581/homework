@@ -22,6 +22,8 @@ from unitree_rl_lab.tasks.locomotion import mdp
 from unitree_rl_lab.tasks.locomotion.terrains import VELOCITY_CURRICULUM_TERRAIN_CFG
 
 G1_FEET = ("left_ankle_roll_link", "right_ankle_roll_link")
+G1_STOP_THRESHOLD = 0.07
+G1_LEG_JOINTS = (".*_hip_.*_joint", ".*_knee_joint", ".*_ankle_.*_joint")
 
 
 def qualified_foot_params(mode):
@@ -32,7 +34,7 @@ def qualified_foot_params(mode):
         "asset_cfg": SceneEntityCfg("robot", body_names=G1_FEET, preserve_order=True),
         "terrain_sensor_cfg": SceneEntityCfg("height_scanner"),
         "command_name": "base_velocity",
-        "command_threshold": 0.03,
+        "command_threshold": G1_STOP_THRESHOLD,
         "load_force": 30.0,
         "min_stance_time": 0.08,
         "min_swing_time": 0.10,
@@ -185,7 +187,8 @@ class CommandsCfg:
         resampling_time_range=(5.0, 10.0),
         segment_durations_s=(5.0, 5.0, 10.0),
         track_xy_in_yaw_frame=True,
-        rel_standing_envs=0.05,
+        rel_standing_envs=0.20,
+        standing_threshold=G1_STOP_THRESHOLD,
         rel_heading_envs=1.0,
         heading_command=False,
         debug_vis=True,
@@ -264,7 +267,10 @@ class RewardsCfg:
     track_lin_vel_xy = RewTerm(
         func=mdp.track_lin_vel_xy_yaw_frame_dynamic_std_exp,
         weight=3.0,
-        params={"command_name": "base_velocity", "std": 0.5, "high_speed_std": 0.35, "progress_weight": 0.5},
+        params={
+            "command_name": "base_velocity", "std": 0.5, "high_speed_std": 0.35,
+            "progress_weight": 0.5, "command_threshold": G1_STOP_THRESHOLD,
+        },
     )
     track_ang_vel_z = RewTerm(
         func=mdp.track_ang_vel_z_exp, weight=0.3, params={"command_name": "base_velocity", "std": math.sqrt(0.25)}
@@ -285,7 +291,22 @@ class RewardsCfg:
 
     joint_deviation_arms = RewTerm(
         func=mdp.joint_deviation_l1,
-        weight=-0.1,
+        weight=-0.2,
+        params={
+            "asset_cfg": SceneEntityCfg(
+                "robot",
+                joint_names=[
+                    ".*_shoulder_.*_joint",
+                    ".*_elbow_joint",
+                    ".*_wrist_.*",
+                ],
+            )
+        },
+    )
+    # Discourage fast arm swings while retaining arm motion for balance.
+    joint_vel_arms = RewTerm(
+        func=mdp.joint_vel_l2,
+        weight=-0.001,
         params={
             "asset_cfg": SceneEntityCfg(
                 "robot",
@@ -313,6 +334,33 @@ class RewardsCfg:
         func=mdp.joint_deviation_l1,
         weight=-1.0,
         params={"asset_cfg": SceneEntityCfg("robot", joint_names=[".*_hip_roll_joint", ".*_hip_yaw_joint"])},
+    )
+
+    # Stop-specific costs cover all leg joints, not only hip roll/yaw.
+    stand_still = RewTerm(
+        func=mdp.stand_still,
+        weight=-0.5,
+        params={
+            "asset_cfg": SceneEntityCfg("robot", joint_names=G1_LEG_JOINTS),
+            "command_name": "base_velocity", "command_threshold": G1_STOP_THRESHOLD,
+        },
+    )
+    stand_joint_vel = RewTerm(
+        func=mdp.stand_joint_vel_l2,
+        weight=-0.05,
+        params={
+            "asset_cfg": SceneEntityCfg("robot", joint_names=G1_LEG_JOINTS),
+            "command_name": "base_velocity", "command_threshold": G1_STOP_THRESHOLD,
+        },
+    )
+    stand_feet_vel = RewTerm(
+        func=mdp.stand_feet_vel_l2,
+        weight=-0.1,
+        params={
+            "asset_cfg": SceneEntityCfg("robot", body_names=G1_FEET, preserve_order=True),
+            "command_name": "base_velocity", "command_threshold": G1_STOP_THRESHOLD,
+            "linear_scale": 0.1, "angular_scale": 0.6,
+        },
     )
 
     # -- robot
@@ -377,6 +425,7 @@ class RewardsCfg:
             "max_swing_time": 0.45,
             "stand_max_foot_speed": 0.05,
             "stand_max_foot_ang_speed": 0.3,
+            "stand_progress_weight": 0.5,
         },
     )
 

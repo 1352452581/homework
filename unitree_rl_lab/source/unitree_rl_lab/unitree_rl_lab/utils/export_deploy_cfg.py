@@ -46,6 +46,9 @@ def export_deploy_cfg(env: ManagerBasedRLEnv, log_dir):
         for item_name in ["lin_vel_x", "lin_vel_y", "ang_vel_z"]:
             ranges[item_name] = list(ranges[item_name])
         cfg["commands"]["base_velocity"]["ranges"] = ranges
+        standing_threshold = getattr(env.cfg.commands.base_velocity, "standing_threshold", None)
+        if standing_threshold is not None:
+            cfg["commands"]["base_velocity"]["standing_threshold"] = standing_threshold
 
     # --- actions ---
     action_names = env.action_manager.active_terms

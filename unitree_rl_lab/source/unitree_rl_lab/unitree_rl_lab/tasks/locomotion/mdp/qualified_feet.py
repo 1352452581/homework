@@ -5,7 +5,7 @@ import torch
 from isaaclab.managers import ManagerTermBase, SceneEntityCfg
 from isaaclab.utils.math import quat_apply
 
-from .commands.velocity_command import planar_velocity_in_yaw_frame
+from .commands.velocity_command import is_standing_command, planar_velocity_in_yaw_frame
 from .rewards import _ground_height_at
 
 
@@ -170,11 +170,12 @@ class QualifiedFootReward(ManagerTermBase):
         stand_max_foot_speed: float = 0.05,
         stand_max_foot_ang_speed: float = 0.3,
         stand_sole_tolerance: float = 0.015,
+        stand_progress_weight: float = 0.0,
     ) -> torch.Tensor:
         sensor = env.scene.sensors[sensor_cfg.name].data
         asset = env.scene[asset_cfg.name]
         command = env.command_manager.get_command(command_name)
-        moving = command.norm(dim=1) > command_threshold
+        moving = ~is_standing_command(command, command_threshold)
         sole_clearances = foot_sole_clearances(env, asset_cfg, terrain_sensor_cfg)
         # Use the lowest collision-sphere surface, not the ankle link origin.
         # This also prevents a raised ankle with a hanging toe earning full credit.
@@ -225,7 +226,7 @@ class QualifiedFootReward(ManagerTermBase):
         xy_progress = xy_progress / target_sq.clamp_min(command_threshold**2)
         yaw_progress = asset.data.root_ang_vel_b[:, 2] * command[:, 2]
         yaw_progress = yaw_progress / command[:, 2].square().clamp_min(command_threshold**2)
-        progress = torch.where(target_sq > command_threshold**2, xy_progress, yaw_progress).clamp(0.0, 1.0)
+        progress = torch.where(target_sq >= command_threshold**2, xy_progress, yaw_progress).clamp(0.0, 1.0)
 
         if mode == "prolonged_support":
             return (self.phase_time - max_duration).clamp(0.0, max_duration).sum(dim=1) * moving
@@ -267,12 +268,29 @@ class QualifiedFootReward(ManagerTermBase):
         foot_ang_speed = asset.data.body_link_ang_vel_w[:, asset_cfg.body_ids].norm(dim=-1)
         quiet = (foot_speed <= stand_max_foot_speed) & (foot_ang_speed <= stand_max_foot_ang_speed)
         flat_support = sole_gap <= stand_sole_tolerance
-        standing_reward = (stable_support & quiet & flat_support).all(dim=1).float()
+        standing_success = (stable_support & quiet & flat_support).all(dim=1).float()
+        # Preserve the strict success bonus, while offering credit during landing
+        # and deceleration. Each foot earns its own bounded, continuous score.
+        contact_age = sensor.current_contact_time[:, sensor_cfg.body_ids]
+        support = (sensor.net_forces_w[:, sensor_cfg.body_ids, 2] / load_force).clamp(0.0, 1.0)
+        support = support * (contact_age / min_stance_time).clamp(0.0, 1.0)
+        stillness = torch.exp(
+            -(foot_speed / stand_max_foot_speed).square()
+            -(foot_ang_speed / stand_max_foot_ang_speed).square()
+        )
+        flatness = torch.exp(-(sole_gap.clamp_min(0.0) / stand_sole_tolerance).square())
+        progressive = (support * stillness * flatness).mean(dim=1)
+        # Keep a fully quiet, qualified stance at 1 and all feedback in [0, 1].
+        progressive = torch.maximum(progressive, standing_success)
+        standing_reward = (1.0 - stand_progress_weight) * standing_success + stand_progress_weight * progressive
         self._record_diagnostic("Gait/flat_loaded_fraction", flat_loaded.sum(dim=1), loaded.sum(dim=1))
         self._record_diagnostic(
             "Gait/mean_loaded_edge_gap", (sole_gap.clamp_min(0.0) * loaded).sum(dim=1), loaded.sum(dim=1),
         )
         self._record_diagnostic(
-            "Gait/standing_success_fraction", standing_reward * ~moving, (~moving).float(),
+            "Gait/standing_success_fraction", standing_success * ~moving, (~moving).float(),
+        )
+        self._record_diagnostic(
+            "Gait/standing_progress", progressive * ~moving, (~moving).float(),
         )
         return torch.where(moving, moving_reward, standing_reward)
