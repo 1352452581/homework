@@ -458,7 +458,13 @@ class CurriculumCfg:
 
     terrain_levels = CurrTerm(
         func=mdp.terrain_levels_tracking,
-        params={"tracking_error_ratio": 0.9, "yaw_error_floor": 0.35},
+        params={
+            "tracking_error_ratio": 0.9,
+            "yaw_error_floor": 0.45,
+            "yaw_demotion_floor": 0.50,
+            "fall_demotion_rate": 0.10,
+            "fall_rate_window": 10,
+        },
     )
     lin_vel_cmd_levels = CurrTerm(mdp.lin_vel_cmd_levels)
     ang_vel_cmd_levels = CurrTerm(mdp.ang_vel_cmd_levels)

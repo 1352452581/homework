@@ -12,6 +12,8 @@ from unitree_rl_lab.tasks.locomotion.mdp.curriculums import (
     command_curriculum_log,
     get_command_curriculum_state,
     get_push_curriculum_state,
+    get_terrain_fall_history,
+    set_terrain_fall_history,
     push_curriculum_log,
     set_command_curriculum_state,
     set_push_curriculum_state,
@@ -124,6 +126,9 @@ class CurriculumOnPolicyRunner(OnPolicyRunner):
                 "levels": terrain.terrain_levels.cpu().clone(),
                 "types": terrain.terrain_types.cpu().clone(),
             }
+            fall_history = get_terrain_fall_history(self._get_manager_env())
+            if fall_history is not None:
+                checkpoint_infos["terrain_curriculum_state"]["fall_history"] = fall_history
         super().save(path, checkpoint_infos)
 
     def _restore_terrain(self, terrain, state: dict) -> bool:
@@ -146,6 +151,16 @@ class CurriculumOnPolicyRunner(OnPolicyRunner):
         terrain.terrain_levels.copy_(levels)
         terrain.terrain_types.copy_(types)
         terrain.env_origins.copy_(terrain.terrain_origins[levels, types])
+        env = self._get_manager_env()
+        term = env.cfg.curriculum.terrain_levels
+        if term.params.get("fall_demotion_rate", 0.0) > 0:
+            restored = "fall_history" in state and set_terrain_fall_history(
+                env, state["fall_history"], term.params.get("fall_rate_window", 10))
+            if not restored:
+                if hasattr(env, "_unitree_terrain_fall_history"):
+                    del env._unitree_terrain_fall_history
+                if "fall_history" in state:
+                    warnings.warn("Cannot restore terrain fall windows; starting with a fresh fall allowance.", stacklevel=2)
         return True
 
     def load(self, path: str, load_optimizer: bool = True, map_location: str | None = None):

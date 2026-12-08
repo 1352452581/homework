@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from collections.abc import Sequence
-from math import isclose
+from math import isclose, isfinite
 from typing import TYPE_CHECKING
 
 import torch
@@ -344,22 +344,97 @@ def push_levels(env: ManagerBasedRLEnv, env_ids: Sequence[int] | slice) -> dict:
     return push_curriculum_log(env)
 
 
+
+def _terrain_fall_history(env, window_size):
+    state = getattr(env, "_unitree_terrain_fall_history", None)
+    if state is None or state["window_size"] != window_size:
+        # Resets run under inference_mode, but checkpointing runs outside it.
+        with torch.inference_mode(False):
+            state = {
+                "version": 1, "window_size": window_size,
+                "history": torch.zeros(env.num_envs, window_size, dtype=torch.bool, device=env.device),
+                "position": torch.zeros(env.num_envs, dtype=torch.long, device=env.device),
+                "count": torch.zeros(env.num_envs, dtype=torch.long, device=env.device),
+                "levels": env.scene.terrain.terrain_levels.detach().clone(),
+            }
+        env._unitree_terrain_fall_history = state
+    return state
+
+
+def _sync_terrain_fall_levels(env, state, ids):
+    levels = env.scene.terrain.terrain_levels[ids]
+    changed = ids[state["levels"][ids] != levels]
+    if changed.numel():
+        state["history"][changed] = False
+        state["position"][changed] = 0
+        state["count"][changed] = 0
+        state["levels"][changed] = env.scene.terrain.terrain_levels[changed]
+
+
+def get_terrain_fall_history(env):
+    """Small checkpoint snapshot of current-level fall windows, if enabled."""
+    state = getattr(env, "_unitree_terrain_fall_history", None)
+    if state is None:
+        return None
+    with torch.inference_mode(False):
+        return {key: value.detach().cpu().clone() if isinstance(value, torch.Tensor) else value
+                for key, value in state.items()}
+
+
+def set_terrain_fall_history(env, saved, window_size):
+    """Restore matching windows; legacy/mismatched checkpoints start fresh."""
+    if not isinstance(saved, dict) or saved.get("version") != 1 or saved.get("window_size") != window_size:
+        return False
+    try:
+        with torch.inference_mode(False):
+            history = torch.as_tensor(saved["history"], device=env.device, dtype=torch.bool).clone()
+            arrays = {key: torch.as_tensor(saved[key], device=env.device, dtype=torch.long).clone()
+                      for key in ("position", "count", "levels")}
+        if history.shape != (env.num_envs, window_size) or any(v.shape != (env.num_envs,) for v in arrays.values()):
+            return False
+        if not ((arrays["position"] >= 0) & (arrays["position"] < window_size)).all().item():
+            return False
+        if not ((arrays["count"] >= 0) & (arrays["count"] <= window_size)).all().item():
+            return False
+        if (history.sum(dim=1) > arrays["count"]).any().item():
+            return False
+        if not torch.equal(arrays["levels"], env.scene.terrain.terrain_levels):
+            return False
+    except (KeyError, TypeError, ValueError, RuntimeError):
+        return False
+    env._unitree_terrain_fall_history = {
+        "version": 1, "window_size": window_size, "history": history, **arrays,
+    }
+    return True
+
+
 def terrain_levels_tracking(
     env: ManagerBasedRLEnv,
     env_ids: Sequence[int] | slice,
     tracking_error_ratio: float = 0.7,
     yaw_error_floor: float = 0.25,
+    yaw_demotion_floor: float = 0.35,
+    fall_demotion_rate: float = 0.0,
+    fall_rate_window: int = 10,
 ) -> torch.Tensor:
-    """Promote completed, non-falling episodes with acceptable active-axis errors.
+    """Promote successful tracking; allow per-robot yaw hysteresis/fall tolerance.
 
-    Optional promotion thresholds let G1 relax its terrain curriculum without
-    changing other robots. Keep thresholds below the existing demotion limits,
-    and the XY ratio below one so motionless tracking cannot qualify by itself.
+    A positive fall_demotion_rate tolerates floor(rate * window) failures in
+    each environment's last window episodes at its CURRENT terrain level.
+    This fixed allowance also applies during window warmup. Falling episodes
+    never promote. Successful episodes can promote once the observed fall
+    fraction is <= the rate. Changing levels clears that environment's history.
+    Defaults preserve the original immediate-fall demotion for other robots.
     """
     if not 0.0 < tracking_error_ratio < 1.0:
         raise ValueError("Terrain tracking_error_ratio must be in (0, 1)")
-    if not 0.0 <= yaw_error_floor <= 0.35:
-        raise ValueError("Terrain yaw_error_floor must be in [0, 0.35]")
+    if not (isfinite(yaw_error_floor) and isfinite(yaw_demotion_floor)
+            and 0.0 <= yaw_error_floor <= yaw_demotion_floor):
+        raise ValueError("Terrain yaw floors must be finite and satisfy 0 <= promotion <= demotion")
+    if not 0.0 <= fall_demotion_rate < 1.0:
+        raise ValueError("Terrain fall_demotion_rate must be in [0, 1)")
+    if not isinstance(fall_rate_window, int) or isinstance(fall_rate_window, bool) or fall_rate_window < 1:
+        raise ValueError("Terrain fall_rate_window must be a positive integer")
     terrain = env.scene.terrain
     ids = _completed_env_ids(env, env_ids)
     if ids.numel() > 0:
@@ -373,12 +448,31 @@ def terrain_levels_tracking(
         poor_limit = 1.1 * target_sum
         # Convert the yaw tolerance floors in rad/s to cumulative error limits.
         good_limit[:, 1] = torch.maximum(good_limit[:, 1], yaw_error_floor * active_steps[:, 1])
-        poor_limit[:, 1] = torch.maximum(poor_limit[:, 1], 0.35 * active_steps[:, 1])
+        poor_limit[:, 1] = torch.maximum(poor_limit[:, 1], yaw_demotion_floor * active_steps[:, 1])
         terminated = env.termination_manager.terminated[ids]
         timed_out = env.termination_manager.time_outs[ids]
         good = active.any(dim=1) & ((error_sum <= good_limit) | ~active).all(dim=1)
         poor = ((error_sum > poor_limit) & active).any(dim=1)
         move_up = timed_out & ~terminated & good
-        move_down = terminated | (timed_out & poor)
+        fall_history = None
+        fall_demotion = terminated
+        if fall_demotion_rate > 0.0:
+            fall_history = _terrain_fall_history(env, fall_rate_window)
+            _sync_terrain_fall_levels(env, fall_history, ids)
+            fall_history["history"][ids, fall_history["position"][ids]] = terminated
+            fall_history["position"][ids] = (fall_history["position"][ids] + 1) % fall_rate_window
+            fall_history["count"][ids] = (fall_history["count"][ids] + 1).clamp_max(fall_rate_window)
+            allowed_falls = int(fall_demotion_rate * fall_rate_window + 1e-9)
+            fall_count = fall_history["history"][ids].sum(dim=1)
+            fall_demotion = terminated & (fall_count > allowed_falls)
+            # Tolerance must not let a frequently failing policy climb on an
+            # occasional lucky timeout. Warmup holds its level until enough
+            # successful episodes bring its observed fall fraction below the cap.
+            stable = fall_count <= fall_demotion_rate * fall_history["count"][ids] + 1e-6
+            move_up &= stable
+        # If termination and timeout coincide, use the fall policy only.
+        move_down = fall_demotion | (timed_out & ~terminated & poor)
         terrain.update_env_origins(ids, move_up, move_down)
+        if fall_history is not None:
+            _sync_terrain_fall_levels(env, fall_history, ids)
     return terrain.terrain_levels.float().mean()
