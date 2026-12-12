@@ -24,6 +24,14 @@ public:
         }
 
         env->robot->update();
+        transition_start_q_.clear();
+        for (auto id : env->robot->data.joint_ids_map) {
+            transition_start_q_.push_back(lowcmd->msg_.motor_cmd()[static_cast<int>(id)].q());
+        }
+        // Produce the first valid target before the FSM can read processed actions.
+        env->reset();
+        env->step();
+        transition_start_time_ = std::chrono::steady_clock::now();
         // Start policy thread
         policy_thread_running = true;
         policy_thread = std::thread([this]{
@@ -33,8 +41,6 @@ public:
 
             // Initialize timing
             auto sleepTill = clock::now() + dt;
-            env->reset();
-
             while (policy_thread_running)
             {
                 env->step();
@@ -58,6 +64,8 @@ public:
 
 private:
     std::unique_ptr<isaaclab::ManagerBasedRLEnv> env;
+    std::vector<float> transition_start_q_;
+    std::chrono::steady_clock::time_point transition_start_time_;
 
     std::thread policy_thread;
     bool policy_thread_running = false;

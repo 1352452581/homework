@@ -66,7 +66,8 @@ FSM:
       Mimic_Dance_102: LT(2s) + down.on_pressed
       Mimic_Gangnam_Style: LT(2s) + left.on_pressed
 
-    policy_dir: config/policy/velocity/my_policy
+    entry_blend_duration: 1.0
+    policy_dir: config/policy/velocity/2026-12-08_23-25-34_soft
     # policy_dir: ../../../logs/rsl_rl/unitree_g1_29dof_velocity
   Mimic_Dance_102:
     transitions: 

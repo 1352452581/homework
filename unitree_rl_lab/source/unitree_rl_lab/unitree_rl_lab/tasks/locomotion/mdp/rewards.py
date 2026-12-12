@@ -115,13 +115,40 @@ def stand_still(
     command_name: str = "base_velocity",
     asset_cfg: SceneEntityCfg = SceneEntityCfg("robot"),
     command_threshold: float = 0.1,
+    target_joint_positions: dict[str, float] | None = None,
 ) -> torch.Tensor:
-    """Selected-joint standing pose cost; configure a negative reward weight."""
+    """Selected-joint standing pose cost, optionally against an explicit named pose."""
     data = env.scene[asset_cfg.name].data
     ids = asset_cfg.joint_ids
-    deviation = data.joint_pos[:, ids] - data.default_joint_pos[:, ids]
+    target = data.default_joint_pos[:, ids]
+    if target_joint_positions is not None:
+        # Named lookup handles the different SDK and Isaac articulation orders.
+        indices = list(range(data.joint_pos.shape[1]))[ids] if isinstance(ids, slice) else ids
+        names = [data.joint_names[i] for i in indices]
+        missing = set(names) - target_joint_positions.keys()
+        if missing:
+            raise ValueError(f"Standing target missing joints: {sorted(missing)}")
+        target = data.joint_pos.new_tensor([target_joint_positions[name] for name in names])[None, :]
+    deviation = data.joint_pos[:, ids] - target
     stopped = is_standing_command(env.command_manager.get_command(command_name), command_threshold)
     return deviation.abs().sum(dim=1) * stopped
+
+
+
+def joint_deviation_with_standing_target(
+    env: ManagerBasedRLEnv,
+    asset_cfg: SceneEntityCfg,
+    target_joint_positions: dict[str, float],
+    command_name: str = "base_velocity",
+    command_threshold: float = 0.07,
+) -> torch.Tensor:
+    """Use the motion reference while moving and FixStand while stopped."""
+    data = env.scene[asset_cfg.name].data
+    ids = asset_cfg.joint_ids
+    motion_cost = (data.joint_pos[:, ids] - data.default_joint_pos[:, ids]).abs().sum(dim=1)
+    stopped = is_standing_command(env.command_manager.get_command(command_name), command_threshold)
+    standing_cost = stand_still(env, command_name, asset_cfg, command_threshold, target_joint_positions)
+    return torch.where(stopped, standing_cost, motion_cost)
 
 
 def stand_joint_vel_l2(

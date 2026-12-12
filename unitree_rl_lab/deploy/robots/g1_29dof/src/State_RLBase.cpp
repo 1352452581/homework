@@ -55,7 +55,13 @@ State_RLBase::State_RLBase(int state_mode, std::string state_string)
 void State_RLBase::run()
 {
     auto action = env->action_manager->processed_actions();
+    const auto cfg = param::config["FSM"]["Velocity"];
+    const float duration = cfg["entry_blend_duration"].IsDefined() ? cfg["entry_blend_duration"].as<float>() : 1.0f;
+    const float elapsed = std::chrono::duration<float>(std::chrono::steady_clock::now() - transition_start_time_).count();
+    float alpha = duration > 0.0f ? std::clamp(elapsed / duration, 0.0f, 1.0f) : 1.0f;
+    alpha = alpha * alpha * (3.0f - 2.0f * alpha);
     for(int i(0); i < env->robot->data.joint_ids_map.size(); i++) {
-        lowcmd->msg_.motor_cmd()[env->robot->data.joint_ids_map[i]].q() = action[i];
+        const float target = transition_start_q_[i] + alpha * (action[i] - transition_start_q_[i]);
+        lowcmd->msg_.motor_cmd()[env->robot->data.joint_ids_map[i]].q() = target;
     }
 }

@@ -19,10 +19,12 @@ from isaaclab.utils.noise import AdditiveUniformNoiseCfg as Unoise
 
 from unitree_rl_lab.assets.robots.unitree import UNITREE_G1_29DOF_CFG as ROBOT_CFG
 from unitree_rl_lab.tasks.locomotion import mdp
+from unitree_rl_lab.utils.fixstand_pose import load_fixstand_pose
 from unitree_rl_lab.tasks.locomotion.terrains import VELOCITY_CURRICULUM_TERRAIN_CFG
 
 G1_FEET = ("left_ankle_roll_link", "right_ankle_roll_link")
 G1_STOP_THRESHOLD = 0.07
+G1_FIXSTAND_POSE = load_fixstand_pose(ROBOT_CFG.joint_sdk_names)
 G1_LEG_JOINTS = (".*_hip_.*_joint", ".*_knee_joint", ".*_ankle_.*_joint")
 
 
@@ -188,6 +190,8 @@ class CommandsCfg:
         segment_durations_s=(5.0, 5.0, 10.0),
         track_xy_in_yaw_frame=True,
         rel_standing_envs=0.20,
+        rel_pure_turn_envs=0.15,
+        pure_turn_yaw_range=(0.07, 0.2),
         standing_threshold=G1_STOP_THRESHOLD,
         rel_heading_envs=1.0,
         heading_command=False,
@@ -273,7 +277,10 @@ class RewardsCfg:
         },
     )
     track_ang_vel_z = RewTerm(
-        func=mdp.track_ang_vel_z_exp, weight=0.3, params={"command_name": "base_velocity", "std": math.sqrt(0.25)}
+        func=mdp.track_ang_vel_z_exp,
+        weight=0.3,
+        # Fix the yaw error scale independently of the command curriculum range.
+        params={"command_name": "base_velocity", "std": 0.3, "res_scale": 1.0},
     )
 
     alive = RewTerm(func=mdp.is_alive, weight=2)
@@ -282,7 +289,7 @@ class RewardsCfg:
     # -- base
     base_linear_velocity = RewTerm(func=mdp.lin_vel_z_l2, weight=-2.0)
     base_angular_velocity = RewTerm(func=mdp.ang_vel_xy_l2, weight=-0.05)
-    yaw_rate_error = RewTerm(func=mdp.yaw_rate_error_l2, weight=-1.0, params={"command_name": "base_velocity"})
+    yaw_rate_error = RewTerm(func=mdp.yaw_rate_error_l2, weight=-2.0, params={"command_name": "base_velocity"})
     joint_vel = RewTerm(func=mdp.joint_vel_l2, weight=-0.001)
     joint_acc = RewTerm(func=mdp.joint_acc_l2, weight=-2.5e-7)
     action_rate = RewTerm(func=mdp.action_rate_l2, weight=-0.05)
@@ -290,9 +297,11 @@ class RewardsCfg:
     energy = RewTerm(func=mdp.energy, weight=-2e-5)
 
     joint_deviation_arms = RewTerm(
-        func=mdp.joint_deviation_l1,
+        func=mdp.joint_deviation_with_standing_target,
         weight=-0.2,
         params={
+            "target_joint_positions": G1_FIXSTAND_POSE,
+            "command_name": "base_velocity", "command_threshold": G1_STOP_THRESHOLD,
             "asset_cfg": SceneEntityCfg(
                 "robot",
                 joint_names=[
@@ -336,12 +345,13 @@ class RewardsCfg:
         params={"asset_cfg": SceneEntityCfg("robot", joint_names=[".*_hip_roll_joint", ".*_hip_yaw_joint"])},
     )
 
-    # Stop-specific costs cover all leg joints, not only hip roll/yaw.
+    # Full-body stop pose follows deployment FixStand; velocity costs target the legs.
     stand_still = RewTerm(
         func=mdp.stand_still,
         weight=-0.5,
         params={
-            "asset_cfg": SceneEntityCfg("robot", joint_names=G1_LEG_JOINTS),
+            "asset_cfg": SceneEntityCfg("robot", joint_names=[".*"]),
+            "target_joint_positions": G1_FIXSTAND_POSE,
             "command_name": "base_velocity", "command_threshold": G1_STOP_THRESHOLD,
         },
     )

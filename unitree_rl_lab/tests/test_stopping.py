@@ -159,7 +159,7 @@ class G1StopConfigTests(unittest.TestCase):
         nodes = [node for node in tree.body if (
             isinstance(node, ast.Assign) and isinstance(node.targets[0], ast.Name) and node.targets[0].id in names
         ) or isinstance(node, (ast.FunctionDef, ast.ClassDef)) and node.name in names]
-        ns = {"configclass": lambda cls: cls, "SceneEntityCfg": lambda name, **kw: SimpleNamespace(name=name, **kw),
+        ns = {"G1_FIXSTAND_POSE": {}, "configclass": lambda cls: cls, "SceneEntityCfg": lambda name, **kw: SimpleNamespace(name=name, **kw),
               "RewTerm": lambda **kw: SimpleNamespace(**kw)}
         # Let unrelated reward functions be symbolic, while evaluating real config expressions.
         class Mdp:
@@ -175,6 +175,8 @@ class G1StopConfigTests(unittest.TestCase):
         exec(compile(ast.Module(body=nodes, type_ignores=[]), "g1_stop_config", "exec"), ns)
         command = ns["CommandsCfg"].base_velocity
         self.assertEqual(command.rel_standing_envs, .2)
+        self.assertEqual(command.rel_pure_turn_envs, .15)
+        self.assertEqual(command.pure_turn_yaw_range, (.07, .2))
         self.assertEqual(command.standing_threshold, .07)
         cfg = ns["RewardsCfg"]
         for name in ("gait", "prolonged_support", "feet_clearance", "stand_still", "stand_joint_vel", "stand_feet_vel"):

@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from dataclasses import MISSING
+import math
 
 import torch
 from isaaclab.envs.mdp import UniformVelocityCommand, UniformVelocityCommandCfg
@@ -28,6 +29,17 @@ class EpisodeVelocityCommand(UniformVelocityCommand):
     """Sample commands at fixed step boundaries within each episode."""
 
     def __init__(self, cfg: EpisodeVelocityCommandCfg, env):
+        if not 0.0 <= cfg.rel_pure_turn_envs <= 1.0 - cfg.rel_standing_envs:
+            raise ValueError("Standing and pure-turn probabilities must sum to at most one.")
+        if cfg.rel_pure_turn_envs > 0:
+            lower, upper = cfg.pure_turn_yaw_range
+            if not (math.isfinite(lower) and math.isfinite(upper) and 0 < lower < upper):
+                raise ValueError("Pure-turn yaw magnitudes must satisfy 0 < lower < upper and be finite.")
+            if cfg.standing_threshold is not None and lower < cfg.standing_threshold:
+                raise ValueError("Pure-turn yaw must not be below the standing threshold.")
+            limit_lower, limit_upper = cfg.limit_ranges.ang_vel_z
+            if limit_lower > -upper or limit_upper < upper:
+                raise ValueError("Pure-turn yaw range must fit both directions of the yaw limits.")
         super().__init__(cfg, env)
         if not cfg.segment_durations_s or any(duration <= 0 for duration in cfg.segment_durations_s):
             raise ValueError("Velocity command segments must have positive durations.")
@@ -75,6 +87,27 @@ class EpisodeVelocityCommand(UniformVelocityCommand):
         segment = (self.command_counter - 1).clamp(min=0, max=len(self._boundaries) - 1)
         self.time_left[:] = (self._boundaries[segment] - episode_steps).clamp_min(0) * dt
         self._update_command()
+
+    def _resample_command(self, env_ids):
+        super()._resample_command(env_ids)
+        if self.cfg.rel_pure_turn_envs == 0 or len(env_ids) == 0:
+            return
+        # Preserve the parent's standing probability. Select turns from the remaining
+        # samples so rel_pure_turn_envs is a fraction of ALL commands, not just motion.
+        ids = torch.as_tensor(env_ids, device=self.device, dtype=torch.long)
+        turn_probability = self.cfg.rel_pure_turn_envs / (1.0 - self.cfg.rel_standing_envs)
+        selected = (~self.is_standing_env[ids]) & (
+            torch.rand(len(ids), device=self.device) < turn_probability
+        )
+        turn_ids = ids[selected]
+        count = len(turn_ids)
+        magnitude = torch.empty(count, device=self.device).uniform_(*self.cfg.pure_turn_yaw_range)
+        sign = torch.where(torch.rand(count, device=self.device) < 0.5, -1.0, 1.0)
+        self.vel_command_b[turn_ids, :2] = 0.0
+        self.vel_command_b[turn_ids, 2] = sign * magnitude
+        if self.cfg.heading_command:
+            # Keep the sampled yaw target throughout the segment.
+            self.is_heading_env[turn_ids] = False
 
     def _update_command(self):
         super()._update_command()
@@ -124,3 +157,7 @@ class EpisodeVelocityCommandCfg(UniformLevelVelocityCommandCfg):
     # Opt in per robot; None preserves command handling for existing tasks.
     standing_threshold: float | None = None
     segment_durations_s: tuple[float, ...] = (5.0, 5.0, 10.0)
+    # Unconditional fraction of command segments, disjoint from explicit standing.
+    rel_pure_turn_envs: float = 0.0
+    # Magnitude range, independent of the mixed-command curriculum; signs are equiprobable.
+    pure_turn_yaw_range: tuple[float, float] = (0.07, 0.2)
